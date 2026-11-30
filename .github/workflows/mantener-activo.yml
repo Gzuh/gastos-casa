@@ -1,0 +1,26 @@
+# Supabase (plan gratuito) pausa el proyecto si pasa 7 días sin actividad.
+# Esto lo llama una vez al día. Si falla, GitHub manda un email al dueño del repo.
+name: Mantener Supabase activo
+
+on:
+  schedule:
+    - cron: "17 7 * * *"   # todos los días a las 07:17 UTC
+  workflow_dispatch:        # botón "Run workflow" para probarlo a mano
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Llamar a ping()
+        env:
+          # Datos públicos (los mismos que js/config.js)
+          SUPABASE_URL: https://vhjdoghmpnjeazqqsrjt.supabase.co
+          SUPABASE_KEY: sb_publishable_FTF7Jaltt7sZxzTKooszdA_gXPhVt8m
+        run: |
+          respuesta=$(curl -fsS --retry 3 --retry-delay 20 -X POST \
+            "$SUPABASE_URL/rest/v1/rpc/ping" \
+            -H "apikey: $SUPABASE_KEY" \
+            -H "Content-Type: application/json" -d '{}')
+          echo "Respuesta: $respuesta"
+          test "$respuesta" = '"ok"'
