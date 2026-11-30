@@ -228,9 +228,23 @@ export async function abrirFormulario(ctx, gasto, alGuardar = refrescar) {
     };
     const quien = g.cuenta_comun ? 'comun' : g.pagado_por;
 
-    // Conceptos ya usados → sugerencias y categoría automática
-    const conocidos = new Map();
-    for (const d of datos) if (!conocidos.has(d.concepto.toLowerCase())) conocidos.set(d.concepto.toLowerCase(), d);
+    // Conceptos que se repiten (≥ 2 veces) → sugerencias y categoría automática.
+    // Los gastos sueltos (un regalo, una compra puntual) no se sugieren.
+    const MIN_REPETICIONES = 2;
+    const vistos = new Map();   // concepto en minúsculas → { d: el más reciente, ids }
+    const contar = (lista) => {
+        for (const d of lista) {
+            const clave = d.concepto.trim().toLowerCase();
+            const e = vistos.get(clave) ?? { d, ids: new Set() };
+            e.ids.add(d.id);
+            vistos.set(clave, e);
+        }
+    };
+    contar(datos);
+    const conocidos = {
+        get: (clave) => { const e = vistos.get(clave); return e && e.ids.size >= MIN_REPETICIONES ? e.d : undefined; },
+        values: () => [...vistos.values()].filter((e) => e.ids.size >= MIN_REPETICIONES).map((e) => e.d),
+    };
 
     const { form, cerrar, fallo } = abrirHoja({
         titulo: editar ? 'Editar gasto' : 'Nuevo gasto',
@@ -266,11 +280,9 @@ export async function abrirFormulario(ctx, gasto, alGuardar = refrescar) {
     if (!editar) form.importe.focus();
 
     // Completar sugerencias con los últimos gastos de cualquier mes (sin bloquear)
-    supabase.from('gastos').select('concepto, categoria_id, pagado_por, cuenta_comun')
-        .eq('hogar_id', estado.hogar.id).order('creado_en', { ascending: false }).limit(200)
-        .then(({ data }) => {
-            for (const d of data ?? []) if (!conocidos.has(d.concepto.toLowerCase())) conocidos.set(d.concepto.toLowerCase(), d);
-        });
+    supabase.from('gastos').select('id, concepto, categoria_id, pagado_por, cuenta_comun')
+        .eq('hogar_id', estado.hogar.id).order('creado_en', { ascending: false }).limit(300)
+        .then(({ data }) => contar(data ?? []));
 
     // Atajos de fecha
     form.querySelectorAll('[data-fecha]').forEach((b) => {
@@ -295,7 +307,7 @@ export async function abrirFormulario(ctx, gasto, alGuardar = refrescar) {
     const sinTildes = (s) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
     form.concepto.addEventListener('input', () => {
         const texto = sinTildes(form.concepto.value.trim());
-        const opciones = texto.length < 2 ? [] : [...conocidos.values()]
+        const opciones = texto.length < 2 ? [] : conocidos.values()
             .filter((d) => sinTildes(d.concepto) !== texto && sinTildes(d.concepto).includes(texto))
             .sort((a, b) => sinTildes(b.concepto).startsWith(texto) - sinTildes(a.concepto).startsWith(texto))
             .slice(0, 4);
