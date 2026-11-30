@@ -4,7 +4,7 @@ import { supabase, traducirError } from '../supabase.js';
 import { esc, fmtEuro, fmtMes, isoFecha, sumarMeses, deISO } from '../utils.js';
 import { icono } from '../iconos.js';
 import { avatar, clasePagador, cabecera, fab, selectorMes, esqueleto, vacio } from '../ui.js';
-import { abrirFormulario, filaGasto } from './gastos.js';
+import { abrirFormulario, filaGasto, filtrarCategoria } from './gastos.js';
 
 const DIAS_RECORDATORIO = 3;
 const fmtDiaMes = new Intl.DateTimeFormat('es-ES', { day: 'numeric' });
@@ -76,6 +76,13 @@ export async function refrescar(ctx) {
                 ${gastos.length ? bloqueCategorias(estado, gastos) + bloqueUltimos(ctx, gastos) : ''}
             </div>
         </div>`;
+
+    // Pulsar una categoría → Gastos filtrado por ella
+    cont.querySelectorAll('.enlace-cat').forEach((li) => {
+        const ir = () => { filtrarCategoria(li.dataset.cat || null); location.hash = '#/gastos'; };
+        li.onclick = ir;
+        li.onkeydown = (ev) => { if (ev.key === 'Enter') ir(); };
+    });
 
     const porId = new Map(gastos.map((g) => [g.id, g]));
     cont.querySelectorAll('.fila-gasto').forEach((b) => {
@@ -154,7 +161,8 @@ function bloqueCategorias(estado, gastos) {
             <div class="tarjeta-cabecera"><h2>Por categoría</h2></div>
             <ul class="categorias">
                 ${filas.map(({ cat, importe }) => `
-                    <li>
+                    <li class="enlace-cat" data-cat="${cat?.id ?? ''}" role="link" tabindex="0"
+                        title="Ver los gastos de ${esc(cat?.nombre ?? 'Sin categoría')}">
                         <span class="icono-cat">${esc(cat?.icono ?? '📦')}</span>
                         <span class="nombre">${esc(cat?.nombre ?? 'Sin categoría')}
                             <small class="suave">${pct(importe, total)}</small></span>

@@ -13,7 +13,12 @@ export const idsVisibles = new Set();
 
 let peticion = 0;          // descarta respuestas viejas si se cambia rápido de mes
 let datos = [];            // gastos del mes cargados
-const filtro = { texto: '', quien: 'todos' };
+const filtro = { texto: '', quien: 'todos', cat: 'todas' };   // cat: 'todas' | 'sin' | id de categoría
+
+// Para entrar ya filtrado (desde el resumen)
+export function filtrarCategoria(id) {
+    Object.assign(filtro, { texto: '', quien: 'todos', cat: id ?? 'sin' });
+}
 
 export function render(app, ctx) {
     app.innerHTML = `
@@ -26,6 +31,7 @@ export function render(app, ctx) {
                     <input type="search" id="buscar" placeholder="Buscar concepto…" aria-label="Buscar"
                            value="${esc(filtro.texto)}" autocomplete="off">
                 </div>
+                <select id="filtro-cat" class="selector-cat" aria-label="Filtrar por categoría"></select>
             </div>
             <div class="filtros" id="filtros" style="margin-bottom:1.1rem"></div>
             <div id="lista">${esqueleto(4)}</div>
@@ -38,7 +44,12 @@ export function render(app, ctx) {
         filtro.texto = ev.target.value;
         pintarLista(ctx);
     });
+    app.querySelector('#filtro-cat').addEventListener('change', (ev) => {
+        filtro.cat = ev.target.value;
+        pintarLista(ctx);
+    });
     pintarFiltros(ctx);
+    pintarSelectorCat(ctx);
     refrescar(ctx);
 }
 
@@ -102,11 +113,30 @@ function pintarFiltros(ctx) {
     });
 }
 
+// Desplegable de categorías con cuántos gastos tiene cada una este mes
+function pintarSelectorCat(ctx) {
+    const sel = document.getElementById('filtro-cat');
+    if (!sel) return;
+    const cuenta = new Map();
+    for (const g of datos) cuenta.set(g.categoria_id ?? 'sin', (cuenta.get(g.categoria_id ?? 'sin') ?? 0) + 1);
+    const n = (k) => (cuenta.get(k) ? ` (${cuenta.get(k)})` : '');
+    const cats = [...ctx.estado.categorias].sort((a, b) => (cuenta.get(b.id) ?? 0) - (cuenta.get(a.id) ?? 0));
+    sel.innerHTML = `
+        <option value="todas">Todas las categorías</option>
+        ${cats.map((c) => `<option value="${c.id}">${esc(c.icono ?? '')} ${esc(c.nombre)}${n(c.id)}</option>`).join('')}
+        <option value="sin">Sin categoría${n('sin')}</option>`;
+    // Si la categoría elegida ya no existe, volver a "todas"
+    if (![...sel.options].some((o) => o.value === filtro.cat)) filtro.cat = 'todas';
+    sel.value = filtro.cat;
+    sel.classList.toggle('activo', filtro.cat !== 'todas');
+}
+
 function filtrados() {
     const texto = filtro.texto.trim().toLowerCase();
     return datos.filter((g) =>
         (filtro.quien === 'todos'
             || (filtro.quien === 'comun' ? g.cuenta_comun : !g.cuenta_comun && g.pagado_por === filtro.quien))
+        && (filtro.cat === 'todas' || (filtro.cat === 'sin' ? !g.categoria_id : g.categoria_id === filtro.cat))
         && (!texto || g.concepto.toLowerCase().includes(texto) || (g.notas ?? '').toLowerCase().includes(texto)));
 }
 
@@ -115,9 +145,10 @@ function filtrados() {
 function pintarLista(ctx) {
     const lista = document.getElementById('lista');
     if (!lista) return;
+    pintarSelectorCat(ctx);
     const gastos = filtrados();
     const total = gastos.reduce((s, g) => s + Number(g.importe), 0);
-    const hayFiltro = filtro.quien !== 'todos' || filtro.texto.trim();
+    const hayFiltro = filtro.quien !== 'todos' || filtro.cat !== 'todas' || filtro.texto.trim();
     document.getElementById('subtitulo').textContent = datos.length
         ? `${fmtEuro(total)} en ${gastos.length} gasto${gastos.length === 1 ? '' : 's'}${hayFiltro ? ' (filtrado)' : ''}`
         : 'Todo lo que se paga, día a día';
@@ -128,7 +159,14 @@ function pintarLista(ctx) {
         return;
     }
     if (!gastos.length) {
-        lista.innerHTML = vacio('🔍', 'Nada coincide con el filtro');
+        lista.innerHTML = vacio('🔍', 'Nada coincide con el filtro')
+            + '<p class="centrado"><button class="boton secundario" id="quitar-filtros">Quitar filtros</button></p>';
+        lista.querySelector('#quitar-filtros').onclick = () => {
+            Object.assign(filtro, { texto: '', quien: 'todos', cat: 'todas' });
+            document.getElementById('buscar').value = '';
+            pintarFiltros(ctx);
+            pintarLista(ctx);
+        };
         return;
     }
 

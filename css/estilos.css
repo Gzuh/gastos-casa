@@ -951,3 +951,20 @@ details[open] summary { margin-bottom: 0.9rem; }
 .formulario > .tarjeta + .tarjeta { margin-top: 0; }
 
 @media (min-width: 960px) { .filtros { margin: 0; padding: 0; } }
+
+/* Filtro por categoría */
+.selector-cat {
+    width: auto;
+    flex: 1 1 200px;
+    min-height: 42px;
+    border-radius: 999px;
+    padding: 0.45rem 2.2rem 0.45rem 1rem;
+    font-weight: 550;
+    cursor: pointer;
+}
+.selector-cat.activo { background-color: var(--acento-suave); border-color: var(--acento); font-weight: 650; }
+@media (min-width: 960px) { .selector-cat { flex: 0 1 240px; } }
+
+/* Categorías del resumen: se pueden pulsar */
+.enlace-cat { cursor: pointer; border-radius: 12px; margin: -0.35rem -0.5rem; padding: 0.35rem 0.5rem; transition: background 0.12s; }
+.enlace-cat:hover { background: var(--superficie-2); }
