@@ -209,7 +209,7 @@ async function abrirFormulario(ctx, sub) {
                     </label>
                 </div>
             </details>
-            <label>Notas <span class="opcional">(opcional)</span>
+            <label><span>Notas <span class="opcional">(opcional)</span></span>
                 <textarea name="notas" rows="2" maxlength="500">${esc(s.notas ?? '')}</textarea>
             </label>
             <p class="error" hidden></p>

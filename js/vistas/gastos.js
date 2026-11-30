@@ -241,10 +241,10 @@ export async function abrirFormulario(ctx, gasto, alGuardar = refrescar) {
                 <span>€</span>
             </div>
             <label>Concepto
-                <input name="concepto" required maxlength="120" autocomplete="off" list="conceptos"
+                <input name="concepto" required maxlength="120" autocomplete="off"
                        placeholder="Mercadona, luz, cena…" value="${esc(g.concepto)}">
-                <datalist id="conceptos">${[...conocidos.values()].map((d) => `<option value="${esc(d.concepto)}">`).join('')}</datalist>
             </label>
+            <div class="sugerencias" id="sugerencias" hidden aria-label="Conceptos usados antes"></div>
             <fieldset><legend>Categoría</legend>${selectorCategoria(estado.categorias, g.categoria_id)}</fieldset>
             <fieldset><legend>Quién pagó</legend>${selectorPagador(ctx, quien)}</fieldset>
             <label>Fecha
@@ -254,7 +254,7 @@ export async function abrirFormulario(ctx, gasto, alGuardar = refrescar) {
                     <button type="button" class="boton-mini" data-fecha="1">Ayer</button>
                 </span>
             </label>
-            <label>Notas <span class="opcional">(opcional)</span>
+            <label><span>Notas <span class="opcional">(opcional)</span></span>
                 <textarea name="notas" rows="2" maxlength="500">${esc(g.notas ?? '')}</textarea>
             </label>
             <p class="error" hidden></p>
@@ -270,8 +270,6 @@ export async function abrirFormulario(ctx, gasto, alGuardar = refrescar) {
         .eq('hogar_id', estado.hogar.id).order('creado_en', { ascending: false }).limit(200)
         .then(({ data }) => {
             for (const d of data ?? []) if (!conocidos.has(d.concepto.toLowerCase())) conocidos.set(d.concepto.toLowerCase(), d);
-            const lista = form.querySelector('#conceptos');
-            if (lista) lista.innerHTML = [...conocidos.values()].map((d) => `<option value="${esc(d.concepto)}">`).join('');
         });
 
     // Atajos de fecha
@@ -280,7 +278,7 @@ export async function abrirFormulario(ctx, gasto, alGuardar = refrescar) {
     });
 
     // Si el concepto ya se usó, proponer su categoría y quién lo pagó (solo al crear)
-    form.concepto.addEventListener('change', () => {
+    const aplicarPrevio = () => {
         const previo = conocidos.get(form.concepto.value.trim().toLowerCase());
         if (!previo || editar) return;
         const cat = form.querySelector(`input[name=categoria][value="${previo.categoria_id ?? ''}"]`);
@@ -288,6 +286,29 @@ export async function abrirFormulario(ctx, gasto, alGuardar = refrescar) {
         const valor = previo.cuenta_comun ? 'comun' : previo.pagado_por;
         const pag = form.querySelector(`input[name=quien][value="${valor}"]`);
         if (pag) pag.checked = true;
+    };
+    form.concepto.addEventListener('change', aplicarPrevio);
+
+    // Sugerencias propias (no <datalist>: en Android salían todas nada más tocar el campo).
+    // Solo a partir de 2 letras, como mucho 4, y nunca la que ya está escrita entera.
+    const caja = form.querySelector('#sugerencias');
+    const sinTildes = (s) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+    form.concepto.addEventListener('input', () => {
+        const texto = sinTildes(form.concepto.value.trim());
+        const opciones = texto.length < 2 ? [] : [...conocidos.values()]
+            .filter((d) => sinTildes(d.concepto) !== texto && sinTildes(d.concepto).includes(texto))
+            .sort((a, b) => sinTildes(b.concepto).startsWith(texto) - sinTildes(a.concepto).startsWith(texto))
+            .slice(0, 4);
+        caja.hidden = !opciones.length;
+        caja.innerHTML = opciones.map((d) =>
+            `<button type="button" class="boton-mini" data-concepto="${esc(d.concepto)}">${esc(d.concepto)}</button>`).join('');
+        caja.querySelectorAll('[data-concepto]').forEach((b) => {
+            b.onclick = () => {
+                form.concepto.value = b.dataset.concepto;
+                caja.hidden = true;
+                aplicarPrevio();
+            };
+        });
     });
 
     form.querySelector('[data-accion=borrar]')?.addEventListener('click', (ev) => {

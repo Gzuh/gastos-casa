@@ -968,3 +968,7 @@ details[open] summary { margin-bottom: 0.9rem; }
 /* Categorías del resumen: se pueden pulsar */
 .enlace-cat { cursor: pointer; border-radius: 12px; margin: -0.35rem -0.5rem; padding: 0.35rem 0.5rem; transition: background 0.12s; }
 .enlace-cat:hover { background: var(--superficie-2); }
+
+/* Sugerencias de concepto (debajo del campo, sin tapar nada) */
+.sugerencias { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: -0.5rem; }
+.sugerencias .boton-mini { font-weight: 550; min-height: 34px; padding: 0.35rem 0.75rem; border-radius: 999px; }
