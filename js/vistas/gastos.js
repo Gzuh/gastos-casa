@@ -95,7 +95,7 @@ function pintarLista(ctx, gastos) {
                         <span class="gasto-texto">
                             <span class="gasto-concepto">${esc(g.concepto)}</span>
                             <span class="gasto-meta">
-                                Pagó ${esc(ctx.nombreDe(g.pagado_por))}${cat ? ' · ' + esc(cat.nombre) : ''}
+                                ${g.cuenta_comun ? '🏦 Cuenta común' : 'Pagó ' + esc(ctx.nombreDe(g.pagado_por))}${cat ? ' · ' + esc(cat.nombre) : ''}
                                 ${g.compartido ? '' : '<span class="etiqueta">Personal</span>'}
                             </span>
                         </span>
@@ -122,8 +122,9 @@ async function abrirFormulario(ctx, gasto) {
     const editar = Boolean(gasto);
     const g = gasto ?? {
         concepto: '', importe: '', fecha: hoyISO(), categoria_id: null,
-        pagado_por: estado.user.id, compartido: true, notas: '',
+        pagado_por: estado.user.id, cuenta_comun: false, compartido: true, notas: '',
     };
+    const pagador = g.cuenta_comun ? 'comun' : g.pagado_por;
 
     const velo = document.createElement('div');
     velo.className = 'velo';
@@ -156,8 +157,11 @@ async function abrirFormulario(ctx, gasto) {
                 <div class="segmentado">
                     ${estado.miembros.map((m) => `
                         <label><input type="radio" name="pagado_por" value="${m.user_id}"
-                            ${m.user_id === g.pagado_por ? 'checked' : ''}>
+                            ${m.user_id === pagador ? 'checked' : ''}>
                             <span>${esc(m.nombre_mostrar)}</span></label>`).join('')}
+                    <label><input type="radio" name="pagado_por" value="comun"
+                        ${pagador === 'comun' ? 'checked' : ''}>
+                        <span>🏦 Común</span></label>
                 </div>
             </fieldset>
             <fieldset>
@@ -201,6 +205,13 @@ async function abrirFormulario(ctx, gasto) {
 
     const fallo = (texto) => { error.textContent = texto; error.hidden = false; };
 
+    // Lo pagado con la cuenta común es de los dos: marcar "Compartido" al elegirla
+    form.addEventListener('change', (ev) => {
+        if (ev.target.name === 'pagado_por' && ev.target.value === 'comun') {
+            form.querySelector('input[name=tipo][value=compartido]').checked = true;
+        }
+    });
+
     form.addEventListener('click', async (ev) => {
         const accion = ev.target.dataset?.accion;
         if (!accion) return;
@@ -232,12 +243,14 @@ async function abrirFormulario(ctx, gasto) {
         if (!fecha) return fallo('Elige una fecha.');
         if (!hayConexion()) return fallo('No hay conexión: no se puede guardar.');
 
+        const quien = form.querySelector('input[name=pagado_por]:checked')?.value ?? estado.user.id;
         const datos = {
             concepto,
             importe,
             fecha,
             categoria_id: form.categoria.value || null,
-            pagado_por: form.pagado_por.value || estado.user.id,
+            cuenta_comun: quien === 'comun',
+            pagado_por: quien === 'comun' ? null : quien,
             compartido: form.tipo.value === 'compartido',
             notas: form.notas.value.trim() || null,
         };

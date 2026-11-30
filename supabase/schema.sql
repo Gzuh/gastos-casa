@@ -55,13 +55,15 @@ create table public.suscripciones (
     -- lo mantiene el trigger suscripciones_dia_cobro, la app no necesita tocarlo
     dia_cobro           smallint check (dia_cobro between 1 and 31),
     categoria_id        uuid references public.categorias(id) on delete set null,
-    pagado_por          uuid references auth.users(id),
+    pagado_por          uuid references auth.users(id),   -- null = quien registre el pago
+    cuenta_comun        boolean not null default false,   -- true = se paga con la cuenta común
     compartida          boolean not null default true,
     activa              boolean not null default true,
     notas               text,
     creado_por          uuid references auth.users(id) default auth.uid(),
     creado_en           timestamptz not null default now(),
-    actualizado_en      timestamptz not null default now()
+    actualizado_en      timestamptz not null default now(),
+    constraint suscripciones_pagador_chk check (not cuenta_comun or pagado_por is null)
 );
 
 create table public.gastos (
@@ -71,13 +73,16 @@ create table public.gastos (
     concepto        text not null,
     importe         numeric(10,2) not null check (importe > 0),
     categoria_id    uuid references public.categorias(id) on delete set null,
-    pagado_por      uuid not null references auth.users(id) default auth.uid(),
-    compartido      boolean not null default true,   -- true = a medias; false = gasto personal
+    pagado_por      uuid references auth.users(id) default auth.uid(),  -- null = cuenta común
+    cuenta_comun    boolean not null default false,
+    compartido      boolean not null default true,   -- true = de los dos; false = gasto personal
     suscripcion_id  uuid references public.suscripciones(id) on delete set null,
     notas           text,
     creado_por      uuid references auth.users(id) default auth.uid(),
     creado_en       timestamptz not null default now(),
-    actualizado_en  timestamptz not null default now()
+    actualizado_en  timestamptz not null default now(),
+    -- lo paga una persona o la cuenta común, nunca las dos cosas
+    constraint gastos_pagador_chk check (cuenta_comun = (pagado_por is null))
 );
 
 create index gastos_hogar_fecha_idx        on public.gastos (hogar_id, fecha desc);
@@ -269,9 +274,10 @@ begin
     end if;
 
     insert into gastos (hogar_id, fecha, concepto, importe, categoria_id,
-                        pagado_por, compartido, suscripcion_id)
+                        pagado_por, cuenta_comun, compartido, suscripcion_id)
     values (s.hogar_id, s.proxima_renovacion, s.nombre, s.importe, s.categoria_id,
-            coalesce(s.pagado_por, auth.uid()), s.compartida, s.id)
+            case when s.cuenta_comun then null else coalesce(s.pagado_por, auth.uid()) end,
+            s.cuenta_comun, s.compartida, s.id)
     returning id into v_gasto;
 
     if s.periodicidad = 'semanal' then
@@ -326,40 +332,6 @@ from public.gastos g
 left join public.categorias c on c.id = g.categoria_id
 group by g.hogar_id, date_trunc('month', g.fecha), c.id, c.nombre, c.icono;
 
--- Balance del mes (solo gastos compartidos): saldo > 0 → le deben; saldo < 0 → debe
-create or replace view public.v_balance_mes
-with (security_invoker = true) as
-with pagado as (
-    select hogar_id, date_trunc('month', fecha)::date as mes, pagado_por, sum(importe) as pagado
-    from public.gastos
-    where compartido
-    group by hogar_id, date_trunc('month', fecha), pagado_por
-),
-total as (
-    select hogar_id, mes, sum(pagado) as total_compartido
-    from pagado
-    group by hogar_id, mes
-),
-n as (
-    select hogar_id, count(*) as n_miembros
-    from public.miembros_hogar
-    group by hogar_id
-)
-select
-    m.hogar_id,
-    t.mes,
-    m.user_id,
-    m.nombre_mostrar,
-    t.total_compartido,
-    coalesce(p.pagado, 0)                                         as pagado,
-    round(t.total_compartido / n.n_miembros, 2)                   as le_toca,
-    coalesce(p.pagado, 0) - round(t.total_compartido / n.n_miembros, 2) as saldo
-from public.miembros_hogar m
-join total t on t.hogar_id = m.hogar_id
-join n       on n.hogar_id = m.hogar_id
-left join pagado p
-       on p.hogar_id = m.hogar_id and p.mes = t.mes and p.pagado_por = m.user_id;
-
 -- Suscripciones activas con días hasta renovar y coste mensual equivalente
 create or replace view public.v_suscripciones_activas
 with (security_invoker = true) as
@@ -369,9 +341,9 @@ select
 from public.suscripciones s
 where s.activa;
 
-revoke all    on public.v_gastos_mes_categoria, public.v_balance_mes,
+revoke all    on public.v_gastos_mes_categoria,
                  public.v_suscripciones_activas from anon;
-grant  select on public.v_gastos_mes_categoria, public.v_balance_mes,
+grant  select on public.v_gastos_mes_categoria,
                  public.v_suscripciones_activas to authenticated;
 
 -- ---------------------------------------------------------------------

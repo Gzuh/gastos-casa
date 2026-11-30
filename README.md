@@ -8,7 +8,7 @@ App web para llevar entre dos personas los gastos y suscripciones del hogar, sin
 ## Estado
 
 - [x] Fase 1: login, crear/unirse a un hogar, gastos y tiempo real
-- [ ] Fase 2: resumen del mes y balance
+- [ ] Fase 2: resumen del mes
 - [ ] Fase 3: suscripciones
 - [ ] Fase 4: ajustes y PWA
 
@@ -27,6 +27,8 @@ App web para llevar entre dos personas los gastos y suscripciones del hogar, sin
 
 El repositorio es público, pero los datos no: viven en Supabase y cada tabla tiene Row Level Security.
 Solo los miembros de un hogar ven sus gastos, y un hogar admite como máximo 2 personas.
+
+Cada gasto lo paga una persona o la cuenta común del hogar (`cuenta_comun = true`, `pagado_por = null`).
 
 ## Desarrollo local
 
