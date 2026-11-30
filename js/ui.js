@@ -3,11 +3,12 @@ import { icono } from './iconos.js';
 import { esc, fmtMes } from './utils.js';
 
 // ---------- Pagador: color y avatar ----------
-// Cuenta común = c1 (verde), primera persona = c2 (índigo), segunda = c3 (ámbar)
+// Cuenta común = c1 (verde), quien creó el hogar = c2 (rojo), la otra persona = c3 (morado)
 
 export function clasePagador(ctx, { cuenta_comun, pagado_por }) {
     if (cuenta_comun) return 'c1';
-    return ctx.estado.miembros.findIndex((m) => m.user_id === pagado_por) === 1 ? 'c3' : 'c2';
+    const m = ctx.estado.miembros.find((x) => x.user_id === pagado_por);
+    return m?.rol === 'owner' ? 'c2' : 'c3';
 }
 
 export function nombrePagador(ctx, g) {
@@ -74,7 +75,7 @@ export function selectorMes(mes) {
 }
 
 export function esqueleto(filas = 3, alto = 64) {
-    return `<div class="esqueletos">${'<div class="esqueleto" style="height:' + alto + 'px"></div>'.repeat(filas)}</div>`;
+    return `<div class="esqueletos">${`<div class="esqueleto" style="height:${alto}px"></div>`.repeat(filas)}</div>`;
 }
 
 export function vacio(emoji, titulo, texto = '') {

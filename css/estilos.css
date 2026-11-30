@@ -26,11 +26,11 @@
 
     /* Quién paga: común / persona 1 / persona 2 */
     --c1: #0d7c66;
-    --c2: #5b5bd6;
-    --c3: #d97706;
+    --c2: #dc3d43;   /* rojo: quien creó el hogar (Jesús) */
+    --c3: #8250df;   /* morado: la otra persona (Vero) */
     --c1-suave: #def2ec;
-    --c2-suave: #e8e8fb;
-    --c3-suave: #fcefd9;
+    --c2-suave: #fde8e8;
+    --c3-suave: #efe7fc;
 
     --sombra-1: 0 1px 2px rgb(28 27 24 / 0.04), 0 2px 8px rgb(28 27 24 / 0.04);
     --sombra-2: 0 2px 4px rgb(28 27 24 / 0.05), 0 12px 32px rgb(28 27 24 / 0.10);
@@ -66,11 +66,11 @@
         --bien: #4ade80;
 
         --c1: #34c3a0;
-        --c2: #8b8cf5;
-        --c3: #f5a524;
+        --c2: #f2777a;
+        --c3: #b18cf7;
         --c1-suave: #15362e;
-        --c2-suave: #24244a;
-        --c3-suave: #3a2a10;
+        --c2-suave: #3d1b1d;
+        --c3-suave: #2c2142;
 
         --sombra-1: 0 1px 2px rgb(0 0 0 / 0.3);
         --sombra-2: 0 12px 40px rgb(0 0 0 / 0.5);
@@ -412,7 +412,7 @@ details[open] summary { margin-bottom: 0.9rem; }
 .boton-mini:hover { background: var(--superficie-3); }
 .boton-mini.primario { background: var(--acento); color: var(--acento-texto); }
 .boton-mini.primario:hover { background: var(--acento-hover); }
-.boton-mini.confirmando { background: var(--c3); color: #1f1300; }
+.boton-mini.confirmando { background: var(--aviso); color: #fff; }
 .boton-mini:disabled { opacity: 0.55; cursor: default; }
 
 /* ---------- Avatares ---------- */
