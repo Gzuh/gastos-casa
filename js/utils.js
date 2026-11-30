@@ -80,12 +80,12 @@ export const fmtIban = (iban) => String(iban ?? '').replace(/(.{4})(?=.)/g, '$1 
 
 // Copia al portapapeles y cambia el texto del botón un momento
 export async function copiar(texto, boton) {
-    const original = boton.textContent;
+    const original = boton.innerHTML;
     try {
         await navigator.clipboard.writeText(texto);
         boton.textContent = 'Copiado ✓';
     } catch {
         boton.textContent = 'No se pudo copiar';
     }
-    setTimeout(() => (boton.textContent = original), 2000);
+    setTimeout(() => (boton.innerHTML = original), 2000);
 }

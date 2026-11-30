@@ -10,7 +10,7 @@ App web para llevar entre dos personas los gastos y suscripciones del hogar, sin
 - [x] Fase 1: login, crear/unirse a un hogar, gastos y tiempo real
 - [x] Fase 2: resumen del mes
 - [x] Fase 3: gastos fijos (suscripciones, alquiler… con beneficiario e IBAN opcionales)
-- [ ] Fase 4: ajustes y PWA
+- [x] Fase 4: ajustes (nombre, hogar, categorías), app instalable y rediseño
 
 ## Configurar Supabase (desde cero)
 

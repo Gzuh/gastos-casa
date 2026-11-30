@@ -1,39 +1,47 @@
 import { supabase, salir, traducirError } from '../supabase.js';
-import { esc, hayConexion } from '../utils.js';
+import { esc, hayConexion, copiar } from '../utils.js';
+import { icono } from '../iconos.js';
 
 export function render(app, ctx) {
     app.innerHTML = `
-        <section class="pantalla">
-            <h1>Bienvenido 👋</h1>
-            <p class="suave">Para empezar, crea vuestro hogar o únete al de la otra persona.</p>
+        <div class="acceso">
+            <div class="acceso-caja ancha">
+                <div class="marca">
+                    <span class="marca-logo">${icono('casa', 32)}</span>
+                    <h1>¡Bienvenido!</h1>
+                    <p class="suave">Crea vuestro hogar o únete al de la otra persona con su código.</p>
+                </div>
+                <div class="opciones-bienvenida">
+                    <form id="crear" class="tarjeta formulario" novalidate>
+                        <h2>🏠 Crear hogar</h2>
+                        <label>Nombre del hogar
+                            <input name="hogar" required maxlength="60" value="Casa">
+                        </label>
+                        <label>Tu nombre
+                            <input name="nombre" required maxlength="30" autocomplete="given-name">
+                        </label>
+                        <p class="error" hidden></p>
+                        <button class="boton primario ancho" type="submit">Crear hogar</button>
+                    </form>
 
-            <form id="crear" class="tarjeta formulario" novalidate>
-                <h2>Crear hogar</h2>
-                <label>Nombre del hogar
-                    <input name="hogar" required maxlength="60" value="Casa">
-                </label>
-                <label>Tu nombre
-                    <input name="nombre" required maxlength="30" autocomplete="given-name">
-                </label>
-                <p class="error" hidden></p>
-                <button class="boton primario" type="submit">Crear hogar</button>
-            </form>
-
-            <form id="unirse" class="tarjeta formulario" novalidate>
-                <h2>Unirme con código</h2>
-                <label>Código de invitación
-                    <input name="codigo" required maxlength="6" autocapitalize="characters"
-                           autocomplete="off" class="codigo-input" placeholder="A1B2C3">
-                </label>
-                <label>Tu nombre
-                    <input name="nombre" required maxlength="30" autocomplete="given-name">
-                </label>
-                <p class="error" hidden></p>
-                <button class="boton primario" type="submit">Unirme</button>
-            </form>
-
-            <button class="boton enlace" id="salir">Cerrar sesión</button>
-        </section>`;
+                    <form id="unirse" class="tarjeta formulario" novalidate>
+                        <h2>🔑 Unirme con código</h2>
+                        <label>Código de invitación
+                            <input name="codigo" required maxlength="6" autocapitalize="characters" autocomplete="off"
+                                   spellcheck="false" class="iban" placeholder="6 caracteres">
+                        </label>
+                        <label>Tu nombre
+                            <input name="nombre" required maxlength="30" autocomplete="given-name">
+                        </label>
+                        <p class="error" hidden></p>
+                        <button class="boton primario ancho" type="submit">Unirme</button>
+                    </form>
+                </div>
+                <p class="centrado" style="margin-top:1rem">
+                    <button class="boton enlace" id="salir">${icono('salir', 18)} Cerrar sesión</button>
+                </p>
+            </div>
+        </div>`;
 
     app.querySelector('#salir').onclick = salir;
 
@@ -57,7 +65,7 @@ export function render(app, ctx) {
     });
 }
 
-// Valida campos obligatorios, bloquea botones y muestra errores
+// Valida obligatorios, bloquea el botón y muestra errores
 function enviar(form, accion) {
     const error = form.querySelector('.error');
     form.addEventListener('submit', async (ev) => {
@@ -89,21 +97,21 @@ function enviar(form, accion) {
 function mostrarCodigo(app, ctx) {
     const codigo = ctx.estado.hogar.codigo_invitacion;
     app.innerHTML = `
-        <section class="pantalla centrada">
-            <h1>¡Hogar creado! 🎉</h1>
-            <p>Pásale este código a la otra persona para que se una:</p>
-            <div class="codigo-grande">${esc(codigo)}</div>
-            <button class="boton secundario" id="copiar">Copiar código</button>
-            <p class="suave">También lo tienes siempre en Ajustes.</p>
-            <button class="boton primario" id="seguir">Continuar</button>
-        </section>`;
-    app.querySelector('#copiar').onclick = async (ev) => {
-        try {
-            await navigator.clipboard.writeText(codigo);
-            ev.target.textContent = 'Copiado ✓';
-        } catch {
-            ev.target.textContent = 'No se pudo copiar';
-        }
-    };
+        <div class="acceso">
+            <div class="acceso-caja">
+                <div class="marca">
+                    <span class="marca-logo">${icono('check', 32)}</span>
+                    <h1>¡Hogar creado! 🎉</h1>
+                    <p class="suave">Pásale este código a la otra persona para que se una.</p>
+                </div>
+                <div class="tarjeta formulario">
+                    <div class="codigo-grande">${esc(codigo)}</div>
+                    <button class="boton secundario ancho" id="copiar">${icono('copiar', 18)} Copiar código</button>
+                    <button class="boton primario ancho" id="seguir">Empezar ${icono('flecha', 18)}</button>
+                    <p class="suave centrado">Lo tienes siempre en Ajustes.</p>
+                </div>
+            </div>
+        </div>`;
+    app.querySelector('#copiar').onclick = (ev) => copiar(codigo, ev.currentTarget);
     app.querySelector('#seguir').onclick = () => ctx.alEntrarEnHogar();
 }

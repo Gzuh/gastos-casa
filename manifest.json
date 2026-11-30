@@ -1,0 +1,22 @@
+{
+  "name": "Gastos de casa",
+  "short_name": "Gastos",
+  "description": "Los gastos de casa, juntos y al día.",
+  "lang": "es",
+  "start_url": "./#/resumen",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f5f4f0",
+  "theme_color": "#0d7c66",
+  "icons": [
+    { "src": "icons/icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icono-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icono.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Gastos", "url": "./#/gastos", "icons": [{ "src": "icons/icono-192.png", "sizes": "192x192" }] },
+    { "name": "Gastos fijos", "url": "./#/suscripciones", "icons": [{ "src": "icons/icono-192.png", "sizes": "192x192" }] }
+  ]
+}

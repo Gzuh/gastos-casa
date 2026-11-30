@@ -2,39 +2,59 @@ import { supabase, traducirError } from '../supabase.js';
 import {
     esc, fmtEuro, fmtMes, fmtDia, isoFecha, hoyISO, sumarMeses, parseImporte, hayConexion, toast,
 } from '../utils.js';
+import { icono } from '../iconos.js';
+import {
+    avatar, nombrePagador, selectorPagador, selectorCategoria, cabecera, fab, selectorMes,
+    esqueleto, vacio, abrirHoja, confirmarEnBoton,
+} from '../ui.js';
 
 // ids de los gastos en pantalla (app.js lo usa para avisar de borrados)
 export const idsVisibles = new Set();
 
-let peticion = 0; // para descartar respuestas viejas si se cambia rápido de mes
+let peticion = 0;          // descarta respuestas viejas si se cambia rápido de mes
+let datos = [];            // gastos del mes cargados
+const filtro = { texto: '', quien: 'todos' };
 
 export function render(app, ctx) {
     app.innerHTML = `
-        <section class="pantalla con-nav">
-            <header class="selector-mes">
-                <button class="boton-icono" id="mes-ant" aria-label="Mes anterior">◀</button>
-                <h1 id="titulo-mes"></h1>
-                <button class="boton-icono" id="mes-sig" aria-label="Mes siguiente">▶</button>
-            </header>
-            <p class="total-mes" id="total"></p>
-            <div id="lista"><p class="suave centrado">Cargando…</p></div>
+        <section class="pantalla">
+            ${cabecera({ titulo: 'Gastos', subtitulo: '&nbsp;', boton: 'Añadir gasto' })}
+            <div class="herramientas">
+                ${selectorMes(ctx.estado.mes)}
+                <div class="buscador">
+                    ${icono('buscar', 18)}
+                    <input type="search" id="buscar" placeholder="Buscar concepto…" aria-label="Buscar"
+                           value="${esc(filtro.texto)}" autocomplete="off">
+                </div>
+            </div>
+            <div class="filtros" id="filtros" style="margin-bottom:1.1rem"></div>
+            <div id="lista">${esqueleto(4)}</div>
         </section>
-        <button class="fab" id="nuevo" aria-label="Añadir gasto">+</button>`;
+        ${fab('Añadir gasto')}`;
 
     app.querySelector('#mes-ant').onclick = () => cambiarMes(ctx, -1);
     app.querySelector('#mes-sig').onclick = () => cambiarMes(ctx, +1);
-    app.querySelector('#nuevo').onclick = () => abrirFormulario(ctx, null);
+    app.querySelector('#buscar').addEventListener('input', (ev) => {
+        filtro.texto = ev.target.value;
+        pintarLista(ctx);
+    });
+    pintarFiltros(ctx);
     refrescar(ctx);
+}
+
+export function nuevo(ctx) {
+    abrirFormulario(ctx, null);
 }
 
 function cambiarMes(ctx, n) {
     ctx.estado.mes = sumarMeses(ctx.estado.mes, n);
+    document.getElementById('titulo-mes').textContent = fmtMes(ctx.estado.mes);
+    document.getElementById('lista').innerHTML = esqueleto(4);
     refrescar(ctx);
 }
 
 export async function refrescar(ctx) {
-    const lista = document.getElementById('lista');
-    if (!lista) return; // ya no estamos en esta pestaña
+    if (!document.getElementById('lista')) return; // ya no estamos en esta pestaña
     const { estado } = ctx;
     document.getElementById('titulo-mes').textContent = fmtMes(estado.mes);
 
@@ -49,67 +69,112 @@ export async function refrescar(ctx) {
     if (yo !== peticion || !document.getElementById('lista')) return;
 
     if (error) {
-        lista.innerHTML = `<p class="error">${esc(traducirError(error))}</p>`;
+        document.getElementById('lista').innerHTML = `<p class="error">${esc(traducirError(error))}</p>`;
         return;
     }
-    pintarLista(ctx, data);
+    datos = data;
+    idsVisibles.clear();
+    datos.forEach((g) => idsVisibles.add(g.id));
+    pintarLista(ctx);
 }
 
-function pintarLista(ctx, gastos) {
+// ---------- Filtros ----------
+
+function pintarFiltros(ctx) {
+    const cont = document.getElementById('filtros');
+    const opciones = [
+        { valor: 'todos', html: 'Todos' },
+        { valor: 'comun', html: `${avatar(ctx, { cuenta_comun: true }, 'mini')} Común` },
+        ...ctx.estado.miembros.map((m) => ({
+            valor: m.user_id,
+            html: `${avatar(ctx, { pagado_por: m.user_id }, 'mini')} ${esc(m.nombre_mostrar)}`,
+        })),
+    ];
+    cont.innerHTML = opciones.map((o) =>
+        `<button class="filtro ${filtro.quien === o.valor ? 'activo' : ''}" data-quien="${o.valor}"
+                 aria-pressed="${filtro.quien === o.valor}">${o.html}</button>`).join('');
+    cont.querySelectorAll('.filtro').forEach((b) => {
+        b.onclick = () => {
+            filtro.quien = b.dataset.quien;
+            pintarFiltros(ctx);
+            pintarLista(ctx);
+        };
+    });
+}
+
+function filtrados() {
+    const texto = filtro.texto.trim().toLowerCase();
+    return datos.filter((g) =>
+        (filtro.quien === 'todos'
+            || (filtro.quien === 'comun' ? g.cuenta_comun : !g.cuenta_comun && g.pagado_por === filtro.quien))
+        && (!texto || g.concepto.toLowerCase().includes(texto) || (g.notas ?? '').toLowerCase().includes(texto)));
+}
+
+// ---------- Lista ----------
+
+function pintarLista(ctx) {
     const lista = document.getElementById('lista');
+    if (!lista) return;
+    const gastos = filtrados();
     const total = gastos.reduce((s, g) => s + Number(g.importe), 0);
-    document.getElementById('total').textContent =
-        gastos.length ? `${fmtEuro(total)} · ${gastos.length} gasto${gastos.length === 1 ? '' : 's'}` : '';
+    const hayFiltro = filtro.quien !== 'todos' || filtro.texto.trim();
+    document.getElementById('subtitulo').textContent = datos.length
+        ? `${fmtEuro(total)} en ${gastos.length} gasto${gastos.length === 1 ? '' : 's'}${hayFiltro ? ' (filtrado)' : ''}`
+        : 'Todo lo que se paga, día a día';
 
-    idsVisibles.clear();
-    gastos.forEach((g) => idsVisibles.add(g.id));
-
+    if (!datos.length) {
+        lista.innerHTML = vacio('🧾', `Sin gastos en ${fmtMes(ctx.estado.mes).toLowerCase()}`,
+            'Pulsa <strong>+</strong> (o la tecla <strong>N</strong>) para apuntar el primero.');
+        return;
+    }
     if (!gastos.length) {
-        lista.innerHTML = `
-            <div class="vacio">
-                <div class="vacio-icono">🧾</div>
-                <p>No hay gastos este mes.</p>
-                <p class="suave">Pulsa <strong>+</strong> para añadir el primero.</p>
-            </div>`;
+        lista.innerHTML = vacio('🔍', 'Nada coincide con el filtro');
         return;
     }
 
-    // Agrupar por día
     const porDia = new Map();
     for (const g of gastos) {
         if (!porDia.has(g.fecha)) porDia.set(g.fecha, []);
         porDia.get(g.fecha).push(g);
     }
-
     const cats = new Map(ctx.estado.categorias.map((c) => [c.id, c]));
     lista.innerHTML = [...porDia].map(([dia, items]) => `
         <div class="grupo-dia">
-            <h3>${esc(fmtDia(dia))}
-                <span>${fmtEuro(items.reduce((s, g) => s + Number(g.importe), 0))}</span></h3>
-            <ul class="lista-gastos">
-                ${items.map((g) => {
-                    const cat = cats.get(g.categoria_id);
-                    return `
-                    <li><button class="gasto" data-id="${g.id}">
-                        <span class="gasto-icono">${esc(cat?.icono ?? '📦')}</span>
-                        <span class="gasto-texto">
-                            <span class="gasto-concepto">${esc(g.concepto)}</span>
-                            <span class="gasto-meta">
-                                ${g.cuenta_comun ? '🏦 Cuenta común' : 'Pagó ' + esc(ctx.nombreDe(g.pagado_por))}${cat ? ' · ' + esc(cat.nombre) : ''}                            </span>
-                        </span>
-                        <span class="gasto-importe">${fmtEuro(g.importe)}</span>
-                    </button></li>`;
-                }).join('')}
-            </ul>
+            <div class="grupo-dia-titulo"><span>${esc(fmtDia(dia))}</span>
+                <span class="cifras">${fmtEuro(items.reduce((s, g) => s + Number(g.importe), 0))}</span></div>
+            <ul class="lista">${items.map((g) => filaGasto(ctx, g, cats)).join('')}</ul>
         </div>`).join('');
 
     const porId = new Map(gastos.map((g) => [g.id, g]));
-    lista.querySelectorAll('.gasto').forEach((b) => {
+    lista.querySelectorAll('.fila-gasto').forEach((b) => {
         b.onclick = () => abrirFormulario(ctx, porId.get(b.dataset.id));
     });
 }
 
-// ---------- Formulario (hoja inferior) ----------
+// Fila de gasto (también la usa el resumen)
+export function filaGasto(ctx, g, cats, conFecha = false) {
+    const cat = cats.get(g.categoria_id);
+    const meta = [
+        conFecha ? fmtDia(g.fecha) : null,
+        cat ? cat.nombre : 'Sin categoría',
+        nombrePagador(ctx, g),
+    ].filter(Boolean).map(esc).join(' · ');
+    return `
+        <li><button class="fila-gasto" data-id="${g.id}">
+            <span class="icono-cat">${esc(cat?.icono ?? '📦')}</span>
+            <span class="fila-texto">
+                <span class="fila-titulo">${esc(g.concepto)}
+                    ${g.suscripcion_id ? `<span class="etiqueta">${icono('fijos', 11)} Fijo</span>` : ''}</span>
+                <span class="fila-meta">${meta}</span>
+            </span>
+            <span class="fila-derecha">
+                <span class="importe">${fmtEuro(g.importe)}</span>
+                ${avatar(ctx, g, 'mini')}
+            </span>
+        </button></li>`;
+}
+
+// ---------- Formulario ----------
 
 // alGuardar: qué refrescar después (la lista de gastos o el resumen)
 export async function abrirFormulario(ctx, gasto, alGuardar = refrescar) {
@@ -123,136 +188,121 @@ export async function abrirFormulario(ctx, gasto, alGuardar = refrescar) {
         concepto: '', importe: '', fecha: hoyISO(), categoria_id: null,
         pagado_por: estado.user.id, cuenta_comun: false, notas: '',
     };
-    const pagador = g.cuenta_comun ? 'comun' : g.pagado_por;
+    const quien = g.cuenta_comun ? 'comun' : g.pagado_por;
 
-    const velo = document.createElement('div');
-    velo.className = 'velo';
-    velo.innerHTML = `
-        <form class="hoja formulario" novalidate>
-            <div class="hoja-asa"></div>
-            <h2>${editar ? 'Editar gasto' : 'Nuevo gasto'}</h2>
-            <label>Concepto
-                <input name="concepto" required maxlength="120" autocomplete="off" value="${esc(g.concepto)}">
-            </label>
-            <div class="fila">
-                <label>Importe (€)
-                    <input name="importe" inputmode="decimal" required placeholder="0,00"
-                           value="${g.importe ? esc(String(g.importe).replace('.', ',')) : ''}">
-                </label>
-                <label>Fecha
-                    <input name="fecha" type="date" required value="${esc(g.fecha)}">
-                </label>
+    // Conceptos ya usados → sugerencias y categoría automática
+    const conocidos = new Map();
+    for (const d of datos) if (!conocidos.has(d.concepto.toLowerCase())) conocidos.set(d.concepto.toLowerCase(), d);
+
+    const { form, cerrar, fallo } = abrirHoja({
+        titulo: editar ? 'Editar gasto' : 'Nuevo gasto',
+        cuerpo: `
+            <div class="importe-grande">
+                <input name="importe" inputmode="decimal" required placeholder="0,00" aria-label="Importe en euros"
+                       autocomplete="off" value="${g.importe ? esc(String(g.importe).replace('.', ',')) : ''}">
+                <span>€</span>
             </div>
-            <label>Categoría
-                <select name="categoria">
-                    <option value="">Sin categoría</option>
-                    ${estado.categorias.map((c) => `
-                        <option value="${c.id}" ${c.id === g.categoria_id ? 'selected' : ''}>
-                            ${esc(c.icono ?? '')} ${esc(c.nombre)}</option>`).join('')}
-                </select>
+            <label>Concepto
+                <input name="concepto" required maxlength="120" autocomplete="off" list="conceptos"
+                       placeholder="Mercadona, luz, cena…" value="${esc(g.concepto)}">
+                <datalist id="conceptos">${[...conocidos.values()].map((d) => `<option value="${esc(d.concepto)}">`).join('')}</datalist>
             </label>
-            <fieldset>
-                <legend>Quién pagó</legend>
-                <div class="segmentado">
-                    ${estado.miembros.map((m) => `
-                        <label><input type="radio" name="pagado_por" value="${m.user_id}"
-                            ${m.user_id === pagador ? 'checked' : ''}>
-                            <span>${esc(m.nombre_mostrar)}</span></label>`).join('')}
-                    <label><input type="radio" name="pagado_por" value="comun"
-                        ${pagador === 'comun' ? 'checked' : ''}>
-                        <span>🏦 Común</span></label>
-                </div>
-            </fieldset>
-            <label>Notas
+            <fieldset><legend>Categoría</legend>${selectorCategoria(estado.categorias, g.categoria_id)}</fieldset>
+            <fieldset><legend>Quién pagó</legend>${selectorPagador(ctx, quien)}</fieldset>
+            <label>Fecha
+                <span class="fila-fecha">
+                    <input name="fecha" type="date" required value="${esc(g.fecha)}">
+                    <button type="button" class="boton-mini" data-fecha="0">Hoy</button>
+                    <button type="button" class="boton-mini" data-fecha="1">Ayer</button>
+                </span>
+            </label>
+            <label>Notas <span class="opcional">(opcional)</span>
                 <textarea name="notas" rows="2" maxlength="500">${esc(g.notas ?? '')}</textarea>
             </label>
             <p class="error" hidden></p>
-
             <div class="acciones">
-                <button class="boton primario" type="submit">Guardar</button>
-                <button class="boton secundario" type="button" data-accion="cancelar">Cancelar</button>
-                ${editar ? '<button class="boton peligro" type="button" data-accion="borrar">Borrar</button>' : ''}
-            </div>
-            <div class="confirmar" hidden>
-                <p>¿Borrar «${esc(g.concepto)}»? No se puede deshacer.</p>
-                <button class="boton peligro" type="button" data-accion="si-borrar">Sí, borrar</button>
-                <button class="boton secundario" type="button" data-accion="no-borrar">Cancelar</button>
-            </div>
-        </form>`;
-    document.body.append(velo);
-    document.body.classList.add('con-hoja');
-    const form = velo.querySelector('form');
-    const error = form.querySelector('.error');
-    if (!editar) form.concepto.focus();
+                ${editar ? `<button class="boton peligro" type="button" data-accion="borrar">${icono('papelera', 18)} Borrar</button>` : ''}
+                <button class="boton primario" type="submit">${icono('check', 18)} Guardar</button>
+            </div>`,
+    });
+    if (!editar) form.importe.focus();
 
-    const cerrar = () => {
-        velo.remove();
-        document.body.classList.remove('con-hoja');
-        window.removeEventListener('hashchange', cerrar);
-    };
-    window.addEventListener('hashchange', cerrar);
-    velo.addEventListener('click', (ev) => { if (ev.target === velo) cerrar(); });
+    // Completar sugerencias con los últimos gastos de cualquier mes (sin bloquear)
+    supabase.from('gastos').select('concepto, categoria_id, pagado_por, cuenta_comun')
+        .eq('hogar_id', estado.hogar.id).order('creado_en', { ascending: false }).limit(200)
+        .then(({ data }) => {
+            for (const d of data ?? []) if (!conocidos.has(d.concepto.toLowerCase())) conocidos.set(d.concepto.toLowerCase(), d);
+            const lista = form.querySelector('#conceptos');
+            if (lista) lista.innerHTML = [...conocidos.values()].map((d) => `<option value="${esc(d.concepto)}">`).join('');
+        });
 
-    const fallo = (texto) => { error.textContent = texto; error.hidden = false; };
-    form.addEventListener('click', async (ev) => {
-        const accion = ev.target.dataset?.accion;
-        if (!accion) return;
-        const confirmar = form.querySelector('.confirmar');
-        const acciones = form.querySelector('.acciones');
-        if (accion === 'cancelar') cerrar();
-        if (accion === 'borrar') { acciones.hidden = true; confirmar.hidden = false; }
-        if (accion === 'no-borrar') { acciones.hidden = false; confirmar.hidden = true; }
-        if (accion === 'si-borrar') {
+    // Atajos de fecha
+    form.querySelectorAll('[data-fecha]').forEach((b) => {
+        b.onclick = () => { form.fecha.value = isoFecha(new Date(Date.now() - Number(b.dataset.fecha) * 864e5)); };
+    });
+
+    // Si el concepto ya se usó, proponer su categoría y quién lo pagó (solo al crear)
+    form.concepto.addEventListener('change', () => {
+        const previo = conocidos.get(form.concepto.value.trim().toLowerCase());
+        if (!previo || editar) return;
+        const cat = form.querySelector(`input[name=categoria][value="${previo.categoria_id ?? ''}"]`);
+        if (cat) cat.checked = true;
+        const valor = previo.cuenta_comun ? 'comun' : previo.pagado_por;
+        const pag = form.querySelector(`input[name=quien][value="${valor}"]`);
+        if (pag) pag.checked = true;
+    });
+
+    form.querySelector('[data-accion=borrar]')?.addEventListener('click', (ev) => {
+        confirmarEnBoton(ev.currentTarget, '¿Seguro? Toca otra vez', async () => {
             if (!hayConexion()) return fallo('No hay conexión: no se puede borrar.');
-            ev.target.disabled = true;
             ctx.marcarPropio(gasto.id);
-            const { error: e } = await supabase.from('gastos').delete().eq('id', gasto.id);
-            if (e) { ev.target.disabled = false; return fallo(traducirError(e)); }
+            const { error } = await supabase.from('gastos').delete().eq('id', gasto.id);
+            if (error) return fallo(traducirError(error));
             cerrar();
-            toast('Gasto borrado');
+            toast(`Borrado: ${gasto.concepto}`);
             alGuardar(ctx);
-        }
+        });
     });
 
     form.addEventListener('submit', async (ev) => {
         ev.preventDefault();
-        error.hidden = true;
-        const concepto = form.concepto.value.trim();
+        form.querySelector('.error').hidden = true;
         const importe = parseImporte(form.importe.value);
+        const concepto = form.concepto.value.trim();
         const fecha = form.fecha.value;
-        if (!concepto) return fallo('Escribe un concepto.');
-        if (importe === null) return fallo('El importe no es válido (ej.: 12,50).');
+        if (importe === null) { form.importe.focus(); return fallo('Escribe un importe válido (ej.: 12,50).'); }
+        if (!concepto) { form.concepto.focus(); return fallo('Escribe un concepto.'); }
         if (!fecha) return fallo('Elige una fecha.');
         if (!hayConexion()) return fallo('No hay conexión: no se puede guardar.');
 
-        const quien = form.querySelector('input[name=pagado_por]:checked')?.value ?? estado.user.id;
-        const datos = {
+        const q = form.querySelector('input[name=quien]:checked')?.value ?? estado.user.id;
+        const cambios = {
             concepto,
             importe,
             fecha,
-            categoria_id: form.categoria.value || null,
-            cuenta_comun: quien === 'comun',
-            pagado_por: quien === 'comun' ? null : quien,
-            // Compartido = pagado con la cuenta común; si lo paga una persona, es suyo
-            compartido: quien === 'comun',
+            categoria_id: form.querySelector('input[name=categoria]:checked')?.value || null,
+            cuenta_comun: q === 'comun',
+            pagado_por: q === 'comun' ? null : q,
+            compartido: q === 'comun',   // compartido = cuenta común
             notas: form.notas.value.trim() || null,
         };
 
         const boton = form.querySelector('[type=submit]');
         boton.disabled = true;
-        let resultado;
+        let r;
         if (editar) {
             ctx.marcarPropio(gasto.id);
-            resultado = await supabase.from('gastos').update(datos).eq('id', gasto.id);
+            r = await supabase.from('gastos').update(cambios).eq('id', gasto.id);
         } else {
             const id = crypto.randomUUID();
             ctx.marcarPropio(id);
-            resultado = await supabase.from('gastos').insert({ id, hogar_id: estado.hogar.id, ...datos });
+            r = await supabase.from('gastos').insert({ id, hogar_id: estado.hogar.id, ...cambios });
         }
         boton.disabled = false;
-        if (resultado.error) return fallo(traducirError(resultado.error));
+        if (r.error) return fallo(traducirError(r.error));
 
         cerrar();
+        toast(editar ? 'Cambios guardados' : `Apuntado: ${concepto} · ${fmtEuro(importe)}`);
         // Si el gasto es de otro mes, saltar a ese mes para verlo
         const [y, m] = fecha.split('-').map(Number);
         estado.mes = new Date(y, m - 1, 1);

@@ -1,6 +1,8 @@
-// Arranque, estado global, router por hash y tiempo real
+// Arranque, estado global, router por hash, menú y tiempo real
 import { supabase, cargarContexto, traducirError } from './supabase.js';
 import { primerDiaMes, toast, fmtEuro, esc } from './utils.js';
+import { icono } from './iconos.js';
+import { avatar } from './ui.js';
 import * as login from './vistas/login.js';
 import * as onboarding from './vistas/onboarding.js';
 import * as resumen from './vistas/resumen.js';
@@ -10,6 +12,12 @@ import * as ajustes from './vistas/ajustes.js';
 
 const RUTAS = { resumen, gastos, suscripciones, ajustes };
 const RUTA_INICIAL = 'resumen';
+const MENU = [
+    { ruta: 'resumen', texto: 'Resumen', icono: 'resumen' },
+    { ruta: 'gastos', texto: 'Gastos', icono: 'gastos' },
+    { ruta: 'suscripciones', texto: 'Fijos', icono: 'fijos' },
+    { ruta: 'ajustes', texto: 'Ajustes', icono: 'ajustes' },
+];
 
 const estado = {
     user: null,
@@ -19,6 +27,7 @@ const estado = {
     mes: primerDiaMes(new Date()),   // mes que se está viendo (compartido entre pestañas)
     propios: new Set(),              // ids que acabo de tocar yo (para no avisarme a mí mismo)
     canal: null,
+    instalar: null,                  // evento para instalar la app (Chrome/Edge)
 };
 
 const app = document.getElementById('app');
@@ -28,15 +37,16 @@ const nav = document.getElementById('nav');
 const ctx = {
     estado,
     pintar,
-    recargarContexto,
-    // Al crear o unirse a un hogar
+    async recargarContexto() {
+        await recargarContexto();
+        pintarMenu();
+    },
     async alEntrarEnHogar() {
         await recargarContexto();
         conectarRealtime();
         location.hash = '#/' + RUTA_INICIAL;
         pintar();
     },
-    // Marca un id como cambio mío durante unos segundos
     marcarPropio(id) {
         estado.propios.add(id);
         setTimeout(() => estado.propios.delete(id), 15000);
@@ -72,7 +82,28 @@ async function recargarContexto() {
 
 // ---------- Pintado ----------
 
+function pintarMenu() {
+    if (!estado.hogar) return;
+    const ruta = estado.ruta;
+    nav.innerHTML = `
+        <div class="nav-marca">
+            <span class="marca-logo">${icono('casa', 22)}</span>
+            <span><b>Gastos de casa</b><small>${esc(estado.hogar.nombre)}</small></span>
+        </div>
+        ${MENU.map((m) => `
+            <a href="#/${m.ruta}" class="${m.ruta === ruta ? 'activa' : ''}" ${m.ruta === ruta ? 'aria-current="page"' : ''}>
+                ${icono(m.icono)}<span>${m.texto}</span></a>`).join('')}
+        <div class="nav-pie">
+            <div class="avatares">
+                ${estado.miembros.map((m) => avatar(ctx, { pagado_por: m.user_id }, 'mini')).join('')}
+                ${avatar(ctx, { cuenta_comun: true }, 'mini')}
+                <span>${estado.miembros.map((m) => esc(m.nombre_mostrar)).join(' y ')}</span>
+            </div>
+        </div>`;
+}
+
 function pintar() {
+    document.body.classList.remove('con-nav');
     if (!estado.user) {
         nav.hidden = true;
         return login.render(app, ctx);
@@ -83,23 +114,28 @@ function pintar() {
     }
     let ruta = location.hash.replace(/^#\/?/, '');
     if (!RUTAS[ruta]) ruta = RUTA_INICIAL;
-    nav.hidden = false;
-    for (const a of nav.querySelectorAll('a')) {
-        a.classList.toggle('activa', a.getAttribute('href') === '#/' + ruta);
-    }
     estado.ruta = ruta;
+    nav.hidden = false;
+    document.body.classList.add('con-nav');
+    pintarMenu();
+    const titulo = MENU.find((m) => m.ruta === ruta)?.texto;
+    document.title = `${titulo} · Gastos de casa`;
     RUTAS[ruta].render(app, ctx);
+    window.scrollTo(0, 0);
 }
 
 function pintarError(e) {
     nav.hidden = true;
+    document.body.classList.remove('con-nav');
     app.innerHTML = `
-        <section class="pantalla centrada">
-            <h1>Algo ha fallado</h1>
-            <p class="error">${esc(traducirError(e))}</p>
-            <button class="boton primario" id="reintentar">Reintentar</button>
-            <button class="boton enlace" id="salir">Cerrar sesión</button>
-        </section>`;
+        <div class="acceso">
+            <div class="acceso-caja tarjeta formulario centrado">
+                <h1>Algo ha fallado</h1>
+                <p class="error">${esc(traducirError(e))}</p>
+                <button class="boton primario" id="reintentar">Reintentar</button>
+                <button class="boton enlace" id="salir">Cerrar sesión</button>
+            </div>
+        </div>`;
     app.querySelector('#reintentar').onclick = () => { estado.user = null; arrancar(); };
     app.querySelector('#salir').onclick = () => supabase.auth.signOut();
 }
@@ -138,7 +174,7 @@ async function alCambio(tabla, p) {
     // Alguien nuevo en el hogar o categorías cambiadas → recargar datos base
     const desconocido = p.new?.pagado_por && !estado.miembros.some((m) => m.user_id === p.new.pagado_por);
     if (tabla === 'categorias' || desconocido) {
-        try { await recargarContexto(); } catch { /* se reintentará en el próximo cambio */ }
+        try { await ctx.recargarContexto(); } catch { /* se reintentará en el próximo cambio */ }
     }
 
     // Agrupa ráfagas de cambios en un solo refresco
@@ -161,7 +197,9 @@ function avisarGasto(p) {
 
 function actualizarConexion() {
     const offline = !navigator.onLine;
-    document.getElementById('offline').hidden = !offline;
+    const aviso = document.getElementById('offline');
+    aviso.innerHTML = `${icono('sinconexion', 16)} Sin conexión · no se pueden guardar cambios`;
+    aviso.hidden = !offline;
     document.body.classList.toggle('sin-conexion', offline);
 }
 
@@ -179,12 +217,41 @@ supabase.auth.onAuthStateChange((evento, session) => {
 window.addEventListener('hashchange', pintar);
 window.addEventListener('online', actualizarConexion);
 window.addEventListener('offline', actualizarConexion);
+
 // Al volver a la app, refrescar por si algo se perdió con la pantalla apagada
 document.addEventListener('visibilitychange', async () => {
     if (document.visibilityState !== 'visible' || !estado.hogar) return;
-    try { await recargarContexto(); } catch { return; }
+    try { await ctx.recargarContexto(); } catch { return; }
     RUTAS[estado.ruta]?.refrescar?.(ctx);
 });
+
+// Botón "+" de cada pantalla (escritorio y móvil); atajo: tecla N
+document.addEventListener('click', (ev) => {
+    if (ev.target.closest('[data-nuevo]')) RUTAS[estado.ruta]?.nuevo?.(ctx);
+});
+// keyup (no keydown): así la "n" no acaba escrita en el campo que se enfoca al abrir
+document.addEventListener('keyup', (ev) => {
+    const escribiendo = ev.target.closest?.('input, textarea, select, [contenteditable]');
+    if (ev.key?.toLowerCase() === 'n' && !escribiendo && !ev.ctrlKey && !ev.metaKey && !ev.altKey
+        && estado.hogar && !document.body.classList.contains('con-hoja')) {
+        RUTAS[estado.ruta]?.nuevo?.(ctx);
+    }
+});
+
+// ---------- App instalable ----------
+
+window.addEventListener('beforeinstallprompt', (ev) => {
+    ev.preventDefault();
+    estado.instalar = ev;
+    if (estado.ruta === 'ajustes') ajustes.refrescar(ctx);
+});
+window.addEventListener('appinstalled', () => {
+    estado.instalar = null;
+    toast('App instalada 🎉');
+});
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+}
 
 actualizarConexion();
 arrancar();

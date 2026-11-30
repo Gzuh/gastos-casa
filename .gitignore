@@ -6,3 +6,6 @@ PROMPT_INICIAL.md
 Thumbs.db
 desktop.ini
 .vscode/
+
+# Vista previa local con datos falsos
+.preview/
