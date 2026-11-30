@@ -168,6 +168,14 @@ create policy gastos_all on public.gastos
     for all to authenticated
     using (public.es_miembro(hogar_id)) with check (public.es_miembro(hogar_id));
 
+-- Permisos de tabla: los proyectos nuevos de Supabase ya no los dan solos.
+-- anon (sin sesión) no toca nada; authenticated pasa luego por el RLS de arriba.
+revoke all on public.hogares, public.miembros_hogar, public.categorias,
+              public.suscripciones, public.gastos from anon;
+grant select, update                 on public.hogares, public.miembros_hogar to authenticated;
+grant select, insert, update, delete on public.categorias, public.suscripciones, public.gastos
+                                     to authenticated;
+
 -- ---------------------------------------------------------------------
 -- 4. RPCs (llamar desde la app con supabase.rpc('nombre', {...}))
 -- ---------------------------------------------------------------------
@@ -360,6 +368,11 @@ select
     (s.proxima_renovacion - current_date) as dias_para_renovar
 from public.suscripciones s
 where s.activa;
+
+revoke all    on public.v_gastos_mes_categoria, public.v_balance_mes,
+                 public.v_suscripciones_activas from anon;
+grant  select on public.v_gastos_mes_categoria, public.v_balance_mes,
+                 public.v_suscripciones_activas to authenticated;
 
 -- ---------------------------------------------------------------------
 -- 6. REALTIME (la app recibe los cambios del otro al momento)

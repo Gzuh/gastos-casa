@@ -2,7 +2,38 @@
 
 App web para llevar entre dos personas los gastos y suscripciones del hogar, sincronizados en tiempo real.
 
-- Frontend estático (HTML + CSS + JS) publicado en GitHub Pages.
-- Backend: [Supabase](https://supabase.com). El esquema está en `supabase/schema.sql`.
+- **Frontend:** HTML + CSS + JavaScript (módulos ES), sin build. Publicado en GitHub Pages.
+- **Backend:** [Supabase](https://supabase.com) (Postgres + Auth + Realtime).
 
-> En construcción.
+## Estado
+
+- [x] Fase 1: login, crear/unirse a un hogar, gastos y tiempo real
+- [ ] Fase 2: resumen del mes y balance
+- [ ] Fase 3: suscripciones
+- [ ] Fase 4: ajustes y PWA
+
+## Configurar Supabase (desde cero)
+
+1. Crea un proyecto en Supabase.
+2. En **SQL Editor**, pega `supabase/schema.sql` entero y pulsa **Run**.
+   Si el proyecto ya tenía una versión anterior del esquema, ejecuta además las migraciones de `supabase/migraciones/` en orden.
+3. En **Authentication → Sign In / Providers → Email**, desactiva *Confirm email*.
+4. En **Authentication → URL Configuration**, pon como *Site URL* la de GitHub Pages.
+5. Copia la *Project URL* y la clave *publishable* en `js/config.js`.
+   **Nunca** pongas la clave *secret* / *service_role* en el código.
+6. Cuando estéis registrados los dos, desactiva *Allow new users to sign up* para que nadie más pueda crear cuentas.
+
+## Seguridad
+
+El repositorio es público, pero los datos no: viven en Supabase y cada tabla tiene Row Level Security.
+Solo los miembros de un hogar ven sus gastos, y un hogar admite como máximo 2 personas.
+
+## Desarrollo local
+
+Cualquier servidor estático sirve. Por ejemplo:
+
+```
+python -m http.server 8000
+```
+
+y abrir http://localhost:8000
