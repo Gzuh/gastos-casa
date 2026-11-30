@@ -9,7 +9,7 @@ import * as suscripciones from './vistas/suscripciones.js';
 import * as ajustes from './vistas/ajustes.js';
 
 const RUTAS = { resumen, gastos, suscripciones, ajustes };
-const RUTA_INICIAL = 'gastos';
+const RUTA_INICIAL = 'resumen';
 
 const estado = {
     user: null,

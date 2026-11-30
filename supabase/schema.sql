@@ -353,3 +353,14 @@ grant  select on public.v_gastos_mes_categoria,
 alter publication supabase_realtime add table public.gastos;
 alter publication supabase_realtime add table public.suscripciones;
 alter publication supabase_realtime add table public.categorias;
+
+-- ---------------------------------------------------------------------
+-- 7. PING (la GitHub Action lo llama a diario para que Supabase no pause el proyecto)
+-- ---------------------------------------------------------------------
+
+create or replace function public.ping()
+returns text
+language sql stable as $$ select 'ok'::text $$;
+
+revoke execute on function public.ping() from public;
+grant  execute on function public.ping() to anon, authenticated;

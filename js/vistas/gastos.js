@@ -111,7 +111,8 @@ function pintarLista(ctx, gastos) {
 
 // ---------- Formulario (hoja inferior) ----------
 
-async function abrirFormulario(ctx, gasto) {
+// alGuardar: qué refrescar después (la lista de gastos o el resumen)
+export async function abrirFormulario(ctx, gasto, alGuardar = refrescar) {
     const { estado } = ctx;
     // Si aún no conocemos a la otra persona, recargar por si ya se ha unido
     if (estado.miembros.length < 2) {
@@ -209,7 +210,7 @@ async function abrirFormulario(ctx, gasto) {
             if (e) { ev.target.disabled = false; return fallo(traducirError(e)); }
             cerrar();
             toast('Gasto borrado');
-            refrescar(ctx);
+            alGuardar(ctx);
         }
     });
 
@@ -255,6 +256,6 @@ async function abrirFormulario(ctx, gasto) {
         // Si el gasto es de otro mes, saltar a ese mes para verlo
         const [y, m] = fecha.split('-').map(Number);
         estado.mes = new Date(y, m - 1, 1);
-        refrescar(ctx);
+        alGuardar(ctx);
     });
 }
