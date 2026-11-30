@@ -57,3 +57,35 @@ export function toast(mensaje) {
 }
 
 export const hayConexion = () => navigator.onLine;
+
+// ---------- IBAN ----------
+
+// "es91 2100-0418..." → "ES9121000418..."
+export const normalizarIban = (texto) => String(texto ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+// Formato + dígitos de control (mod 97). Detecta casi cualquier errata al teclear.
+export function ibanValido(iban) {
+    if (!/^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$/.test(iban)) return false;
+    const reordenado = iban.slice(4) + iban.slice(0, 4);
+    let resto = 0;
+    for (const c of reordenado) {
+        const n = c >= 'A' ? String(c.charCodeAt(0) - 55) : c;
+        for (const d of n) resto = (resto * 10 + Number(d)) % 97;
+    }
+    return resto === 1;
+}
+
+// "ES9121000418450200051332" → "ES91 2100 0418 4502 0005 1332"
+export const fmtIban = (iban) => String(iban ?? '').replace(/(.{4})(?=.)/g, '$1 ');
+
+// Copia al portapapeles y cambia el texto del botón un momento
+export async function copiar(texto, boton) {
+    const original = boton.textContent;
+    try {
+        await navigator.clipboard.writeText(texto);
+        boton.textContent = 'Copiado ✓';
+    } catch {
+        boton.textContent = 'No se pudo copiar';
+    }
+    setTimeout(() => (boton.textContent = original), 2000);
+}

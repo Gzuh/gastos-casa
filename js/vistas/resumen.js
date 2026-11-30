@@ -151,7 +151,7 @@ function bloqueRenovaciones(subs) {
         : d === 0 ? 'hoy' : d === 1 ? 'mañana' : `en ${d} días`;
     return `
         <div class="tarjeta">
-            <h2>Renuevan pronto</h2>
+            <h2>Próximos pagos fijos</h2>
             <ul class="lista-datos">
                 ${subs.map((s) => `
                     <li class="${s.dias_para_renovar <= 3 ? 'urgente' : ''}">

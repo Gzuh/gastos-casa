@@ -59,6 +59,9 @@ create table public.suscripciones (
     cuenta_comun        boolean not null default false,   -- true = se paga con la cuenta común
     compartida          boolean not null default true,
     activa              boolean not null default true,
+    -- datos para pagar (p. ej. alquiler): solo se guardan y se muestran
+    beneficiario        text check (char_length(beneficiario) <= 100),
+    iban                text check (iban ~ '^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$'),
     notas               text,
     creado_por          uuid references auth.users(id) default auth.uid(),
     creado_en           timestamptz not null default now(),
