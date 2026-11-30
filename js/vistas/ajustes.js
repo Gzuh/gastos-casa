@@ -75,7 +75,7 @@ export function render(app, ctx) {
                             <li data-id="${c.id}">
                                 <input class="emoji" name="icono" value="${esc(c.icono ?? '')}" aria-label="Emoji de ${esc(c.nombre)}">
                                 <input name="nombre" value="${esc(c.nombre)}" maxlength="40" aria-label="Nombre de la categoría">
-                                <button class="boton-icono plano" type="button" data-borrar title="Borrar categoría">${icono('papelera', 18)}</button>
+                                <button class="boton-icono plano" type="button" data-borrar title="Borrar categoría" aria-label="Borrar la categoría ${esc(c.nombre)}">${icono('papelera', 18)}</button>
                             </li>`).join('')}
                     </ul>
                     <p class="suave" style="font-size:.85rem">Los cambios se guardan solos al salir del campo.</p>
@@ -84,10 +84,10 @@ export function render(app, ctx) {
                         <div class="lista-cats"><div style="display:flex;gap:.5rem">
                             <input class="emoji" name="icono" value="🏷️" aria-label="Emoji">
                             <input name="nombre" placeholder="Mascotas, Bebé, Regalos…" maxlength="40" aria-label="Nombre">
-                            <button class="boton primario" type="submit">${icono('mas', 18)}</button>
+                            <button class="boton primario" type="submit" aria-label="Añadir categoría">${icono('mas', 18)}</button>
                         </div></div>
                         <div class="sugerencias-emoji">
-                            ${EMOJIS.map((e) => `<button type="button" data-emoji="${e}" aria-label="Usar ${e}">${e}</button>`).join('')}
+                            ${EMOJIS.map((e) => `<button type="button" data-emoji="${e}" aria-label="Usar el emoji ${e}">${e}</button>`).join('')}
                         </div>
                     </form>
                 </div>

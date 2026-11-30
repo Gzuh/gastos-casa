@@ -32,6 +32,7 @@ const estado = {
 
 const app = document.getElementById('app');
 const nav = document.getElementById('nav');
+let primeraPantalla = true;   // al arrancar no se mueve el foco; al navegar, sí (al título)
 
 // Lo que reciben las vistas
 const ctx = {
@@ -122,6 +123,9 @@ function pintar() {
     document.title = `${titulo} · Gastos de casa`;
     RUTAS[ruta].render(app, ctx);
     window.scrollTo(0, 0);
+    // Lectores de pantalla y teclado: al cambiar de pantalla, el foco va a su título
+    if (!primeraPantalla) app.querySelector('h1')?.focus({ preventScroll: true });
+    primeraPantalla = false;
 }
 
 function pintarError(e) {
@@ -215,6 +219,11 @@ supabase.auth.onAuthStateChange((evento, session) => {
     if (evento === 'SIGNED_IN' || evento === 'SIGNED_OUT') setTimeout(() => alCambiarSesion(session), 0);
 });
 window.addEventListener('hashchange', pintar);
+// "Saltar al contenido": mover el foco sin cambiar el #ruta de la dirección
+document.querySelector('.saltar')?.addEventListener('click', (ev) => {
+    ev.preventDefault();
+    (app.querySelector('h1') ?? app).focus();
+});
 window.addEventListener('online', actualizarConexion);
 window.addEventListener('offline', actualizarConexion);
 

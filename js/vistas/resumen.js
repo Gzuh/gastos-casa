@@ -3,10 +3,12 @@
 import { supabase, traducirError } from '../supabase.js';
 import { esc, fmtEuro, fmtMes, isoFecha, sumarMeses, deISO } from '../utils.js';
 import { icono } from '../iconos.js';
-import { avatar, clasePagador, cabecera, fab, selectorMes, esqueleto, vacio } from '../ui.js';
+import { avatar, clasePagador, nombrePagador, cabecera, fab, selectorMes, esqueleto, vacio } from '../ui.js';
 import { abrirFormulario, filaGasto, filtrarCategoria } from './gastos.js';
 
 const DIAS_RECORDATORIO = 3;
+const MAX_CATEGORIAS = 6;          // el resto, detrás de "Ver todas"
+let verTodasCats = false;
 const fmtDiaMes = new Intl.DateTimeFormat('es-ES', { day: 'numeric' });
 const fmtMesCorto = new Intl.DateTimeFormat('es-ES', { month: 'short' });
 let peticion = 0;
@@ -77,6 +79,11 @@ export async function refrescar(ctx) {
             </div>
         </div>`;
 
+    cont.querySelector('#ver-todas-cats')?.addEventListener('click', () => {
+        verTodasCats = !verTodasCats;
+        refrescar(ctx);
+    });
+
     // Pulsar una categoría → Gastos filtrado por ella
     cont.querySelectorAll('.enlace-cat').forEach((li) => {
         const ir = () => { filtrarCategoria(li.dataset.cat || null); location.hash = '#/gastos'; };
@@ -134,7 +141,7 @@ function bloquePagadores(ctx, gastos) {
     return `
         <div class="tarjeta">
             <div class="tarjeta-cabecera"><h2>De dónde ha salido</h2></div>
-            <div class="barra-apilada" role="img" aria-label="Reparto por quién ha pagado">
+            <div class="barra-apilada" aria-hidden="true">
                 ${filas.filter((f) => f.importe > 0).map((f) =>
                     `<span class="${f.clase}-fondo" style="width:${(f.importe / total) * 100}%"></span>`).join('')}
             </div>
@@ -156,20 +163,25 @@ function bloqueCategorias(estado, gastos) {
     const filas = [...porCat].map(([id, importe]) => ({ cat: cats.get(id), importe })).sort((a, b) => b.importe - a.importe);
     const max = filas[0].importe;
     const total = suma(gastos);
+    const visibles = verTodasCats ? filas : filas.slice(0, MAX_CATEGORIAS);
+    const resto = filas.length - MAX_CATEGORIAS;
     return `
         <div class="tarjeta">
             <div class="tarjeta-cabecera"><h2>Por categoría</h2></div>
             <ul class="categorias">
-                ${filas.map(({ cat, importe }) => `
+                ${visibles.map(({ cat, importe }) => `
                     <li class="enlace-cat" data-cat="${cat?.id ?? ''}" role="link" tabindex="0"
                         title="Ver los gastos de ${esc(cat?.nombre ?? 'Sin categoría')}">
-                        <span class="icono-cat">${esc(cat?.icono ?? '📦')}</span>
+                        <span class="icono-cat" aria-hidden="true">${esc(cat?.icono ?? '📦')}</span>
                         <span class="nombre">${esc(cat?.nombre ?? 'Sin categoría')}
                             <small class="suave">${pct(importe, total)}</small></span>
                         <span class="importe">${fmtEuro(importe)}</span>
-                        <div class="barra"><span style="width:${(importe / max) * 100}%"></span></div>
+                        <div class="barra" aria-hidden="true"><span style="width:${(importe / max) * 100}%"></span></div>
                     </li>`).join('')}
             </ul>
+            ${resto > 0 ? `
+                <button class="boton enlace ancho" id="ver-todas-cats" aria-expanded="${verTodasCats}">
+                    ${verTodasCats ? 'Ver menos' : `Ver todas (${resto} más)`}</button>` : ''}
         </div>`;
 }
 
@@ -186,11 +198,11 @@ function bloqueProximos(ctx, subs) {
                 <ul class="proximos">
                     ${subs.map((s) => `
                         <li class="${s.dias_para_renovar <= 3 ? 'urgente' : ''}">
-                            <span class="fecha"><b>${fmtDiaMes.format(deISO(s.proxima_renovacion))}</b>
+                            <span class="fecha" aria-hidden="true"><b>${fmtDiaMes.format(deISO(s.proxima_renovacion))}</b>
                                 <small>${fmtMesCorto.format(deISO(s.proxima_renovacion)).replace('.', '')}</small></span>
                             <span class="fila-texto">
                                 <span class="fila-titulo">${esc(s.nombre)}</span>
-                                <span class="fila-meta">${cuando(s.dias_para_renovar)}</span>
+                                <span class="fila-meta">${cuando(s.dias_para_renovar)} · ${esc(nombrePagador(ctx, s))}</span>
                             </span>
                             <span class="importe">${fmtEuro(s.importe)}</span>
                             ${avatar(ctx, s, 'mini')}

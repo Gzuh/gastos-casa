@@ -18,7 +18,7 @@
     --acento-suave: #def2ec;
     --acento-texto: #ffffff;
 
-    --peligro: #c8372d;
+    --peligro: #b42f26;
     --peligro-suave: #fbe9e7;
     --aviso: #a75a06;
     --aviso-suave: #fdf0d9;
@@ -26,7 +26,7 @@
 
     /* Quién paga: común / persona 1 / persona 2 */
     --c1: #0d7c66;
-    --c2: #dc3d43;   /* rojo: quien creó el hogar (Jesús) */
+    --c2: #c8343a;   /* rojo: quien creó el hogar (Jesús) */
     --c3: #8250df;   /* morado: la otra persona (Vero) */
     --c1-suave: #def2ec;
     --c2-suave: #fde8e8;
@@ -220,7 +220,7 @@ input, select, textarea {
     min-height: 48px;
     transition: border-color 0.15s, box-shadow 0.15s;
 }
-input::placeholder, textarea::placeholder { color: color-mix(in srgb, var(--suave) 70%, transparent); }
+input::placeholder, textarea::placeholder { color: var(--suave); opacity: 1; }
 input:hover, select:hover, textarea:hover { border-color: var(--superficie-3); }
 input:focus, select:focus, textarea:focus {
     outline: none;
@@ -972,3 +972,71 @@ details[open] summary { margin-bottom: 0.9rem; }
 /* Sugerencias de concepto (debajo del campo, sin tapar nada) */
 .sugerencias { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: -0.5rem; }
 .sugerencias .boton-mini { font-weight: 550; min-height: 34px; padding: 0.35rem 0.75rem; border-radius: 999px; }
+
+/* =====================================================================
+   Accesibilidad y listas largas
+   ===================================================================== */
+
+/* Solo para lectores de pantalla */
+.sr {
+    position: absolute !important;
+    width: 1px; height: 1px;
+    padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0);
+    white-space: nowrap; border: 0;
+}
+
+/* "Saltar al contenido": invisible hasta que se llega con el tabulador */
+.saltar {
+    position: fixed;
+    left: 0.75rem;
+    top: -4rem;
+    z-index: 50;
+    background: var(--acento);
+    color: var(--acento-texto);
+    padding: 0.6rem 1rem;
+    border-radius: var(--radio-s);
+    font-weight: 650;
+    text-decoration: none;
+    transition: top 0.15s;
+}
+.saltar:focus { top: 0.75rem; }
+
+/* Títulos y contenedores que reciben el foco por código: sin recuadro */
+[tabindex="-1"]:focus { outline: none; }
+
+/* Texto verde sobre fondo verde claro: un poco más oscuro para que se lea bien */
+.codigo-grande, .pastilla input:checked + span, .filtro.activo {
+    color: color-mix(in srgb, var(--acento) 70%, var(--texto));
+}
+
+/* Barra de mes, buscador y filtros: se queda arriba al bajar por la lista */
+.barra-fija {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    background: var(--fondo);
+    margin: 0 -1rem 0.6rem;
+    padding: 0.6rem 1rem 0.6rem;
+    border-bottom: 1px solid transparent;
+}
+.barra-fija .herramientas { margin-bottom: 0.6rem; }
+@supports (animation-timeline: scroll()) {
+    /* línea inferior solo cuando ya se ha bajado */
+    .barra-fija { animation: linea-barra linear both; animation-timeline: scroll(); animation-range: 0 60px; }
+    @keyframes linea-barra { to { border-bottom-color: var(--borde); box-shadow: 0 6px 12px -10px rgb(0 0 0 / 0.25); } }
+}
+@media (min-width: 960px) { .barra-fija { margin: 0 -2.5rem 0.75rem; padding: 0.75rem 2.5rem; } }
+
+/* Encabezados de día (ahora son <h2> para poder saltar entre días) */
+h2.grupo-dia-titulo { margin: 0; font-family: var(--fuente); letter-spacing: 0; }
+
+/* Selector de mes desactivado mientras se busca en todos los meses */
+.selector-mes.apagado { opacity: 0.5; }
+
+.aviso-info { background: var(--acento-suave); color: color-mix(in srgb, var(--acento) 65%, var(--texto)); flex-wrap: wrap; }
+.aviso-info .ico { color: var(--acento); }
+.aviso-info span { flex: 1 1 200px; }
+
+/* Botones con icono dentro del texto: que el icono no herede eventos raros */
+.boton .ico, .boton-mini .ico { pointer-events: none; }

@@ -20,7 +20,7 @@ export function render(app, ctx) {
                         <label>Tu nombre
                             <input name="nombre" required maxlength="30" autocomplete="given-name">
                         </label>
-                        <p class="error" hidden></p>
+                        <p class="error" role="alert" hidden></p>
                         <button class="boton primario ancho" type="submit">Crear hogar</button>
                     </form>
 
@@ -33,7 +33,7 @@ export function render(app, ctx) {
                         <label>Tu nombre
                             <input name="nombre" required maxlength="30" autocomplete="given-name">
                         </label>
-                        <p class="error" hidden></p>
+                        <p class="error" role="alert" hidden></p>
                         <button class="boton primario ancho" type="submit">Unirme</button>
                     </form>
                 </div>

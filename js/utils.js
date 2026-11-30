@@ -89,3 +89,6 @@ export async function copiar(texto, boton) {
     }
     setTimeout(() => (boton.innerHTML = original), 2000);
 }
+
+// Para buscar sin distinguir mayúsculas ni tildes: "Geografía" → "geografia"
+export const normalizar = (s) => String(s ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();

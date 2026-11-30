@@ -28,7 +28,7 @@ export function render(app, ctx) {
         <section class="pantalla">
             ${cabecera({ titulo: 'Gastos fijos', boton: 'Añadir fijo' })}
             <div class="herramientas">
-                <div class="filtros" id="filtros-fijos"></div>
+                <div class="filtros" id="filtros-fijos" role="group" aria-label="Filtrar por quién paga"></div>
                 <select id="filtro-cat-fijos" class="selector-cat" aria-label="Filtrar por categoría"></select>
             </div>
             <div id="fijos">${esqueleto(1, 130)}<div style="height:1rem"></div>${esqueleto(3, 120)}</div>
@@ -164,7 +164,7 @@ function pintar(ctx, cont, subs) {
         return `
         <article class="fijo ${s.activa ? '' : 'pausado'}" data-id="${s.id}">
             <button class="fila-gasto" data-accion="editar">
-                <span class="icono-cat">${esc(cat?.icono ?? '🔁')}</span>
+                <span class="icono-cat" aria-hidden="true">${esc(cat?.icono ?? '🔁')}</span>
                 <span class="fila-texto">
                     <span class="fila-titulo">${esc(s.nombre)}</span>
                     <span class="fila-meta">${esc(p.nombre)} · ${esc(nombrePagador(ctx, s))}</span>
@@ -183,12 +183,12 @@ function pintar(ctx, cont, subs) {
                         ${s.beneficiario ? `<div class="suave">${esc(s.beneficiario)}</div>` : ''}
                         ${s.iban ? `<div class="iban">${esc(fmtIban(s.iban))}</div>` : ''}
                     </div>
-                    ${s.iban ? `<button class="boton-mini" data-accion="copiar-iban">${icono('copiar', 15)} Copiar</button>` : ''}
+                    ${s.iban ? `<button class="boton-mini" data-accion="copiar-iban" aria-label="Copiar IBAN de ${esc(s.nombre)}">${icono('copiar', 15)} Copiar</button>` : ''}
                 </div>` : ''}
             ${s.activa ? `
                 <div class="fijo-pie">
                     <span class="cuando ${cuando.urgente ? 'urgente' : ''}">${icono('calendario', 15)} ${esc(cuando.texto)}</span>
-                    <button class="boton-mini primario" data-accion="pagar">${icono('check', 15)} Registrar pago</button>
+                    <button class="boton-mini primario" data-accion="pagar" aria-label="Registrar pago de ${esc(s.nombre)}">${icono('check', 15)} Registrar pago</button>
                 </div>` : ''}
         </article>`;
     };
@@ -296,7 +296,7 @@ async function abrirFormulario(ctx, sub) {
             <p class="error" hidden></p>
             <div class="acciones">
                 ${editar ? `
-                    <button class="boton peligro" type="button" data-accion="borrar" title="Borrar">${icono('papelera', 18)}</button>
+                    <button class="boton peligro" type="button" data-accion="borrar" title="Borrar" aria-label="Borrar gasto fijo">${icono('papelera', 18)}</button>
                     <button class="boton secundario" type="button" data-accion="pausar">
                         ${s.activa ? `${icono('pausa', 16)} Pausar` : `${icono('play', 16)} Reactivar`}</button>` : ''}
                 <button class="boton primario" type="submit">${icono('check', 18)} Guardar</button>

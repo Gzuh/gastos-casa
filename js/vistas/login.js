@@ -15,7 +15,7 @@ export function render(app) {
                     <p class="suave">Los gastos de casa, juntos y al día.</p>
                 </div>
                 <form id="form-login" class="tarjeta formulario" novalidate>
-                    <div class="segmentado" role="tablist">
+                    <div class="segmentado" role="radiogroup" aria-label="¿Qué quieres hacer?">
                         <label><input type="radio" name="modo" value="entrar" ${registro ? '' : 'checked'}><span>Entrar</span></label>
                         <label><input type="radio" name="modo" value="registro" ${registro ? 'checked' : ''}><span>Crear cuenta</span></label>
                     </div>
@@ -27,7 +27,7 @@ export function render(app) {
                                autocomplete="${registro ? 'new-password' : 'current-password'}"
                                ${registro ? 'placeholder="Mínimo 6 caracteres"' : ''}>
                     </label>
-                    <p class="error" id="error" hidden></p>
+                    <p class="error" id="error" role="alert" hidden></p>
                     <button class="boton primario ancho" type="submit">${registro ? 'Crear cuenta' : 'Entrar'}</button>
                 </form>
             </div>

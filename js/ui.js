@@ -19,7 +19,7 @@ export function avatar(ctx, g, extra = '') {
     const clase = clasePagador(ctx, g);
     const nombre = nombrePagador(ctx, g);
     const dentro = g.cuenta_comun ? icono('banco', 14) : esc(nombre.charAt(0).toUpperCase());
-    return `<span class="avatar ${clase} ${extra}" title="${esc(nombre)}">${dentro}</span>`;
+    return `<span class="avatar ${clase} ${extra}" title="${esc(nombre)}" aria-hidden="true">${dentro}</span>`;
 }
 
 // Selector "quién pagó" con avatares (radio name = name)
@@ -54,34 +54,34 @@ export function cabecera({ titulo, subtitulo = '', boton = '' }) {
     return `
         <header class="cabecera">
             <div>
-                <h1>${titulo}</h1>
+                <h1 tabindex="-1">${titulo}</h1>
                 ${subtitulo ? `<p class="suave" id="subtitulo">${subtitulo}</p>` : ''}
             </div>
-            ${boton ? `<button class="boton primario solo-escritorio" data-nuevo>${icono('mas', 18)} ${boton}</button>` : ''}
+            ${boton ? `<button class="boton primario solo-escritorio" data-nuevo aria-keyshortcuts="n">${icono('mas', 18)} ${boton}</button>` : ''}
         </header>`;
 }
 
 export function fab(etiqueta) {
-    return `<button class="fab solo-movil" data-nuevo aria-label="${esc(etiqueta)}">${icono('mas', 28)}</button>`;
+    return `<button class="fab solo-movil" data-nuevo aria-label="${esc(etiqueta)}" aria-keyshortcuts="n">${icono('mas', 28)}</button>`;
 }
 
 export function selectorMes(mes) {
     return `
         <div class="selector-mes">
             <button class="boton-icono" id="mes-ant" aria-label="Mes anterior">${icono('izquierda')}</button>
-            <span id="titulo-mes">${esc(fmtMes(mes))}</span>
+            <span id="titulo-mes" aria-live="polite">${esc(fmtMes(mes))}</span>
             <button class="boton-icono" id="mes-sig" aria-label="Mes siguiente">${icono('derecha')}</button>
         </div>`;
 }
 
 export function esqueleto(filas = 3, alto = 64) {
-    return `<div class="esqueletos">${`<div class="esqueleto" style="height:${alto}px"></div>`.repeat(filas)}</div>`;
+    return `<div class="esqueletos" role="status"><span class="sr">Cargando…</span>${`<div class="esqueleto" style="height:${alto}px" aria-hidden="true"></div>`.repeat(filas)}</div>`;
 }
 
 export function vacio(emoji, titulo, texto = '') {
     return `
         <div class="vacio">
-            <div class="vacio-icono">${emoji}</div>
+            <div class="vacio-icono" aria-hidden="true">${emoji}</div>
             <p class="vacio-titulo">${titulo}</p>
             ${texto ? `<p class="suave">${texto}</p>` : ''}
         </div>`;
@@ -105,12 +105,18 @@ export function abrirHoja({ titulo, cuerpo }) {
     const anterior = document.activeElement;
     document.body.append(velo);
     document.body.classList.add('con-hoja');
+    const fondo = ['app', 'nav', 'offline'].map((id) => document.getElementById(id)).filter(Boolean);
+    fondo.forEach((el) => { el.inert = true; });
     const form = velo.querySelector('form');
+    form.tabIndex = -1;
+    // Si quien abre no enfoca un campo, el foco va al diálogo (para teclado y lector de pantalla)
+    setTimeout(() => { if (!form.contains(document.activeElement)) form.focus(); }, 0);
 
     const alTeclado = (ev) => { if (ev.key === 'Escape') cerrar(); };
     function cerrar() {
         velo.classList.add('cerrando');
         document.body.classList.remove('con-hoja');
+        fondo.forEach((el) => { el.inert = false; });
         window.removeEventListener('hashchange', cerrar);
         document.removeEventListener('keydown', alTeclado);
         setTimeout(() => velo.remove(), 160);
@@ -122,6 +128,7 @@ export function abrirHoja({ titulo, cuerpo }) {
     form.querySelector('[data-cerrar]').onclick = cerrar;
 
     const error = form.querySelector('.error');
+    error?.setAttribute('role', 'alert');
     const fallo = (texto) => {
         if (!error) return;
         error.textContent = texto;
