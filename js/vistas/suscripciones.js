@@ -20,14 +20,25 @@ const fmtFecha = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'shor
 
 let peticion = 0;
 let verPausados = false;
+let todos = [];                                   // fijos cargados
+const filtro = { quien: 'todos', cat: 'todas' };  // cat: 'todas' | 'sin' | id
 
 export function render(app, ctx) {
     app.innerHTML = `
         <section class="pantalla">
-            ${cabecera({ titulo: 'Gastos fijos', subtitulo: 'Alquiler, suscripciones, seguros…', boton: 'Añadir fijo' })}
+            ${cabecera({ titulo: 'Gastos fijos', boton: 'Añadir fijo' })}
+            <div class="herramientas">
+                <div class="filtros" id="filtros-fijos"></div>
+                <select id="filtro-cat-fijos" class="selector-cat" aria-label="Filtrar por categoría"></select>
+            </div>
             <div id="fijos">${esqueleto(1, 130)}<div style="height:1rem"></div>${esqueleto(3, 120)}</div>
         </section>
         ${fab('Añadir gasto fijo')}`;
+    app.querySelector('#filtro-cat-fijos').addEventListener('change', (ev) => {
+        filtro.cat = ev.target.value;
+        pintarTodo(ctx);
+    });
+    pintarFiltros(ctx);
     refrescar(ctx);
 }
 
@@ -48,7 +59,66 @@ export async function refrescar(ctx) {
         cont.innerHTML = `<p class="error">${esc(traducirError(error))}</p>`;
         return;
     }
-    pintar(ctx, cont, data);
+    todos = data;
+    pintarTodo(ctx);
+}
+
+// ---------- Filtros ----------
+
+function pintarFiltros(ctx) {
+    const cont = document.getElementById('filtros-fijos');
+    if (!cont) return;
+    const opciones = [
+        { valor: 'todos', html: 'Todos' },
+        { valor: 'comun', html: `${avatar(ctx, { cuenta_comun: true }, 'mini')} Común` },
+        ...ctx.estado.miembros.map((m) => ({
+            valor: m.user_id,
+            html: `${avatar(ctx, { pagado_por: m.user_id }, 'mini')} ${esc(m.nombre_mostrar)}`,
+        })),
+    ];
+    cont.innerHTML = opciones.map((o) =>
+        `<button class="filtro ${filtro.quien === o.valor ? 'activo' : ''}" data-quien="${o.valor}"
+                 aria-pressed="${filtro.quien === o.valor}">${o.html}</button>`).join('');
+    cont.querySelectorAll('.filtro').forEach((b) => {
+        b.onclick = () => {
+            filtro.quien = b.dataset.quien;
+            pintarFiltros(ctx);
+            pintarTodo(ctx);
+        };
+    });
+}
+
+// Categorías que tienen algún fijo, con cuántos hay de cada una
+function pintarSelectorCat(ctx) {
+    const sel = document.getElementById('filtro-cat-fijos');
+    if (!sel) return;
+    const cuenta = new Map();
+    for (const s of todos) cuenta.set(s.categoria_id ?? 'sin', (cuenta.get(s.categoria_id ?? 'sin') ?? 0) + 1);
+    const cats = ctx.estado.categorias.filter((c) => cuenta.has(c.id))
+        .sort((a, b) => cuenta.get(b.id) - cuenta.get(a.id));
+    sel.innerHTML = `
+        <option value="todas">Todas las categorías</option>
+        ${cats.map((c) => `<option value="${c.id}">${esc(c.icono ?? '')} ${esc(c.nombre)} (${cuenta.get(c.id)})</option>`).join('')}
+        ${cuenta.has('sin') ? `<option value="sin">Sin categoría (${cuenta.get('sin')})</option>` : ''}`;
+    if (![...sel.options].some((o) => o.value === filtro.cat)) filtro.cat = 'todas';
+    sel.value = filtro.cat;
+    sel.classList.toggle('activo', filtro.cat !== 'todas');
+    sel.hidden = !todos.length;
+}
+
+function filtrados() {
+    return todos.filter((s) =>
+        (filtro.quien === 'todos'
+            || (filtro.quien === 'comun' ? s.cuenta_comun : !s.cuenta_comun && s.pagado_por === filtro.quien))
+        && (filtro.cat === 'todas' || (filtro.cat === 'sin' ? !s.categoria_id : s.categoria_id === filtro.cat)));
+}
+
+function pintarTodo(ctx) {
+    const cont = document.getElementById('fijos');
+    if (!cont) return;
+    pintarSelectorCat(ctx);
+    document.getElementById('filtros-fijos').hidden = !todos.length;
+    pintar(ctx, cont, filtrados());
 }
 
 // ---------- Lista ----------
@@ -65,9 +135,20 @@ function textoCuando(s) {
 }
 
 function pintar(ctx, cont, subs) {
-    if (!subs.length) {
+    const hayFiltro = filtro.quien !== 'todos' || filtro.cat !== 'todas';
+    if (!todos.length) {
         cont.innerHTML = `<div class="tarjeta">${vacio('🔁', 'Aún no hay gastos fijos',
             'Añade el alquiler, Netflix, el gimnasio… y apunta cada pago con un toque.')}</div>`;
+        return;
+    }
+    if (!subs.length) {
+        cont.innerHTML = `<div class="tarjeta">${vacio('🔍', 'Ningún gasto fijo coincide con el filtro')}
+            <p class="centrado"><button class="boton secundario" id="quitar-filtros">Quitar filtros</button></p></div>`;
+        cont.querySelector('#quitar-filtros').onclick = () => {
+            Object.assign(filtro, { quien: 'todos', cat: 'todas' });
+            pintarFiltros(ctx);
+            pintarTodo(ctx);
+        };
         return;
     }
     const activos = subs.filter((s) => s.activa);
@@ -114,7 +195,7 @@ function pintar(ctx, cont, subs) {
 
     cont.innerHTML = `
         <div class="tarjeta destacada">
-            <p class="etiqueta-dato">Coste fijo al mes</p>
+            <p class="etiqueta-dato">Coste fijo al mes${hayFiltro ? ' · filtrado' : ''}</p>
             <p class="cifra-grande">${fmtEuro(mensual)}</p>
             <p class="suave">${activos.length} activo${activos.length === 1 ? '' : 's'}${comun ? ` · ${fmtEuro(comun)} de la cuenta común` : ''}</p>
         </div>
