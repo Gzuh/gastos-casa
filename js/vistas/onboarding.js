@@ -10,7 +10,7 @@ export function render(app, ctx) {
             <form id="crear" class="tarjeta formulario" novalidate>
                 <h2>Crear hogar</h2>
                 <label>Nombre del hogar
-                    <input name="hogar" required maxlength="60" placeholder="Casa">
+                    <input name="hogar" required maxlength="60" value="Casa">
                 </label>
                 <label>Tu nombre
                     <input name="nombre" required maxlength="30" autocomplete="given-name">
@@ -64,7 +64,11 @@ function enviar(form, accion) {
         ev.preventDefault();
         error.hidden = true;
         const vacio = [...form.querySelectorAll('input[required]')].find((i) => !i.value.trim());
-        if (vacio) return fallo('Rellena todos los campos.');
+        if (vacio) {
+            vacio.focus();
+            const campo = vacio.closest('label')?.firstChild.textContent.trim() ?? 'todos los campos';
+            return fallo(`Falta rellenar: ${campo}.`);
+        }
         if (!hayConexion()) return fallo('No hay conexión.');
         const boton = form.querySelector('button');
         boton.disabled = true;
