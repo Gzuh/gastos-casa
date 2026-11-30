@@ -1,0 +1,8 @@
+# Notas locales (no subir)
+PROMPT_INICIAL.md
+
+# Sistema
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
